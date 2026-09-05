@@ -1,0 +1,77 @@
+[build-system]
+requires = ["scikit-build-core>=0.10"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "sparse-activation-index"
+version = "0.1.0"
+description = "Storage and retrieval engine for sparse autoencoder activations"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = "==3.12.*"
+dependencies = ["numpy>=2.1"]
+
+[project.optional-dependencies]
+extract = [
+    "huggingface-hub>=0.26",
+    "pyarrow>=17",
+    "safetensors>=0.4",
+    "torch>=2.6",
+    "transformers>=4.48",
+]
+bench = ["matplotlib>=3.9", "psutil>=6"]
+baseline = ["eai-delphi", "eai-sparsify"]
+
+[project.scripts]
+sai = "sparse_activation_index.cli:main"
+
+[dependency-groups]
+dev = ["hypothesis>=6.112", "mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
+
+[tool.scikit-build]
+wheel.packages = ["src/sparse_activation_index"]
+cmake.version = ">=3.24"
+cmake.build-type = "Release"
+build-dir = "build/{wheel_tag}"
+
+[tool.uv]
+override-dependencies = [
+    "bitsandbytes ; sys_platform == 'linux'",
+    "vllm ; sys_platform == 'linux'",
+]
+environments = ["sys_platform == 'win32'", "sys_platform == 'linux'"]
+
+[tool.uv.sources]
+eai-delphi = { git = "https://github.com/EleutherAI/delphi", rev = "021127b24f9c520f40f0545f3a3f20b00630f3e0" }
+eai-sparsify = { git = "https://github.com/EleutherAI/sparsify", rev = "05050374d725147a9dca2970629725e2648b1a9d" }
+torch = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "N", "PTH", "RET", "RUF", "SIM", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["conftest", "sparse_activation_index"]
+
+[tool.mypy]
+strict = true
+disallow_untyped_decorators = false
+packages = ["sparse_activation_index"]
+
+[[tool.mypy.overrides]]
+module = ["delphi.*", "huggingface_hub.*", "matplotlib.*", "psutil.*", "pyarrow.*", "safetensors.*", "sparsify.*", "torch.*", "transformers.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
