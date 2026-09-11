@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import json
+import zlib
+from dataclasses import asdict, dataclass, replace
+from itertools import pairwise
+from pathlib import Path
+from typing import Any, Self
+
+from .errors import CorruptIndexError
+from .layout import LayoutPolicy
+from .records import IndexSpec
+from .storage import FileRecord, publish_bytes, remove_unreferenced
+
+_FORMAT_VERSION = 1
+
+
+@dataclass(frozen=True, slots=True)
+class SegmentEntry:
+    token_start: int
+    token_count: int
+    event_count: int
+    sequence_count: int
+    document_start: int
+    document_count: int
+    postings: FileRecord
+    corpus: FileRecord
+
+    @property
+    def token_end(self) -> int:
+        return self.token_start + self.token_count
+
+    @property
+    def size(self) -> int:
+        return self.postings.size + self.corpus.size
+
+    @classmethod
+    def from_json(cls, value: dict[str, Any]) -> Self:
+        return cls(
+            **{
+                **value,
+                "postings": FileRecord.from_json(value["postings"]),
+                "corpus": FileRecord.from_json(value["corpus"]),
+            }
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Manifest:
+    generation: int
+    spec: IndexSpec
+    layout: LayoutPolicy
+    segments: tuple[SegmentEntry, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.segments and self.segments[0].token_start != 0:
+            raise CorruptIndexError("the first segment does not start at token zero")
+        for left, right in pairwise(self.segments):
+            if (
+                right.token_start != left.token_end
+                or right.document_start != left.document_start + left.document_count
+            ):
+                raise CorruptIndexError("segments contain a gap or an overlap")
+
+    @property
+    def token_count(self) -> int:
+        return self.segments[-1].token_end if self.segments else 0
+
+    @property
+    def event_count(self) -> int:
+        return sum(segment.event_count for segment in self.segments)
+
+    @property
+    def sequence_count(self) -> int:
+        return sum(segment.sequence_count for segment in self.segments)
+
+    @property
+    def document_count(self) -> int:
+        if not self.segments:
+            return 0
+        return self.segments[-1].document_start + self.segments[-1].document_count
+
+    def advance(
