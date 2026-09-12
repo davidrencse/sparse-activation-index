@@ -56,3 +56,27 @@ class Document:
 @dataclass(frozen=True, slots=True)
 class ActivationSequence:
     document: Document
+    tokens: Array
+    offsets: Array
+    features: Array
+    scores: Array
+
+    def __post_init__(self) -> None:
+        if len(self.tokens) == 0:
+            raise InvalidActivationError("a sequence must contain at least one token")
+        if not len(self.offsets) == len(self.features) == len(self.scores):
+            raise InvalidActivationError("offsets, features and scores must have equal lengths")
+
+    @classmethod
+    def from_rows(cls, document: Document, tokens: Array, features: Array, scores: Array) -> Self:
+        if not np.isfinite(scores).all():
+            raise InvalidActivationError(f"document {document.key!r} has nonfinite scores")
+        rows, columns = np.nonzero(scores > 0)
+        return cls(document, tokens, rows, features[rows, columns], scores[rows, columns])
+
+
+class ActivationSource(Protocol):
+    @property
+    def spec(self) -> IndexSpec: ...
+
+    def sequences(self, start: int = 0) -> Iterator[ActivationSequence]: ...

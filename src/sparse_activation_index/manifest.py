@@ -81,3 +81,15 @@ class Manifest:
         return self.segments[-1].document_start + self.segments[-1].document_count
 
     def advance(
+        self, segments: tuple[SegmentEntry, ...], layout: LayoutPolicy | None = None
+    ) -> Self:
+        return replace(
+            self,
+            generation=self.generation + 1,
+            segments=segments,
+            layout=layout or self.layout,
+        )
+
+    def encode(self) -> bytes:
+        body = {
+            "format_version": _FORMAT_VERSION,
