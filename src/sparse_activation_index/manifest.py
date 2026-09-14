@@ -93,3 +93,15 @@ class Manifest:
     def encode(self) -> bytes:
         body = {
             "format_version": _FORMAT_VERSION,
+            "generation": self.generation,
+            "spec": self.spec.to_json(),
+            "layout": asdict(self.layout),
+            "segments": [asdict(segment) for segment in self.segments],
+        }
+        return json.dumps(body, separators=(",", ":")).encode()
+
+    @classmethod
+    def decode(cls, payload: bytes) -> Self:
+        try:
+            body = json.loads(payload)
+            if body["format_version"] != _FORMAT_VERSION:
