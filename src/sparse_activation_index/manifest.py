@@ -105,3 +105,15 @@ class Manifest:
         try:
             body = json.loads(payload)
             if body["format_version"] != _FORMAT_VERSION:
+                raise CorruptIndexError(f"unsupported manifest version {body['format_version']}")
+            return cls(
+                int(body["generation"]),
+                IndexSpec.from_json(body["spec"]),
+                LayoutPolicy.from_json(body["layout"]),
+                tuple(SegmentEntry.from_json(entry) for entry in body["segments"]),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise CorruptIndexError("malformed manifest") from error
+
+
+class IndexDirectory:

@@ -152,3 +152,96 @@ class PostingsShape:
         if self.event_count > MAX_SEGMENT_EVENTS:
             raise ValueError(f"segment holds {self.event_count} events, above the uint32 limit")
 
+    @property
+    def key_dtype(self) -> np.dtype[Any]:
+        return unsigned_dtype(self.feature_count)
+
+    @property
+    def slot_count(self) -> int:
+        return self.key_count if self.sparse else self.feature_count
+
+    def sections(self) -> list[_Section]:
+        return [
+            _Section("keys", self.key_dtype, self.key_count if self.sparse else 0),
+            _Section("offsets", np.dtype("<u4"), self.slot_count + 1),
+            _Section("peaks", np.dtype("<f4"), self.slot_count if self.peaks else 0),
+            _Section("scores", np.dtype("<f4"), self.event_count),
+            _Section("positions", np.dtype(f"<u{self.position_width}"), self.event_count),
+        ]
+
+    def header(self) -> bytes:
+        return _seal(
+            _POSTINGS_HEADER.pack(
+                _POSTINGS_MAGIC,
+                _VERSION,
+                self.sparse,
+                self.peaks,
+                self.position_width,
+                self.key_dtype.itemsize,
+                self.feature_count,
+                self.key_count,
+                self.token_count,
+                self.event_count,
+            )
+        )
+
+
+class PostingsFile:
+    def __init__(self, shape: PostingsShape, mapping: mmap.mmap, arrays: dict[str, Array]) -> None:
+        self.shape = shape
+        self.keys = arrays["keys"]
+        self.offsets = arrays["offsets"]
+        self.peaks = arrays["peaks"]
+        self.scores = arrays["scores"]
+        self.positions = arrays["positions"]
+        self._mapping = mapping
+
+    @classmethod
+    def create(cls, path: Path, shape: PostingsShape) -> Self:
+        return cls(shape, *_map_sections(path, shape.sections(), shape.header()))
+
+    @classmethod
+    def open(cls, path: Path) -> Self:
+        fields = _read_header(path, _POSTINGS_HEADER, _POSTINGS_MAGIC)
+        sparse, peaks, position_width, key_width, features, keys, tokens, events = fields
+        if position_width not in (2, 4) or keys > features:
+            raise CorruptIndexError(f"{path}: invalid header fields")
+        shape = PostingsShape(
+            features, keys, tokens, events, position_width, bool(sparse), bool(peaks)
+        )
+        if key_width != shape.key_dtype.itemsize:
+            raise CorruptIndexError(f"{path}: key width disagrees with the feature count")
+        opened = cls(shape, *_map_sections(path, shape.sections(), None))
+        if opened.offsets[0] != 0 or opened.offsets[-1] != events:
+            raise CorruptIndexError(f"{path}: posting directory does not cover all events")
+        return opened
+
+    def flush(self) -> None:
+        self._mapping.flush()
+
+    def feature_counts(self) -> Array:
+        counts = np.diff(self.offsets.astype(np.int64))
+        if not self.shape.sparse:
+            return counts
+        dense = np.zeros(self.shape.feature_count, dtype=np.int64)
+        dense[self.keys] = counts
+        return dense
+
+    def event_features(self) -> Array:
+        keys = self.keys if self.shape.sparse else np.arange(self.shape.feature_count, dtype="<u4")
+        counts: Array = np.diff(self.offsets.astype(np.int64))
+        return np.repeat(keys, counts)
+
+    def bounds(self, feature: int) -> tuple[int, int]:
+        slot = feature
+        if self.shape.sparse:
+            slot = int(np.searchsorted(self.keys, feature))
+            if slot == len(self.keys) or self.keys[slot] != feature:
+                return 0, 0
+        elif feature >= self.shape.feature_count:
+            return 0, 0
+        begin, end = int(self.offsets[slot]), int(self.offsets[slot + 1])
+        if not begin <= end <= self.shape.event_count:
+            raise CorruptIndexError(f"feature {feature}: posting bounds are out of range")
+        return begin, end
+
