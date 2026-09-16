@@ -245,3 +245,4 @@ class PostingsFile:
             raise CorruptIndexError(f"feature {feature}: posting bounds are out of range")
         return begin, end
 
+    def peak(self, feature: int) -> float:

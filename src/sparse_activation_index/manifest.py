@@ -117,3 +117,15 @@ class Manifest:
 
 
 class IndexDirectory:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.segments = root / "segments"
+        self.snapshots = root / "snapshots"
+        self.lock = root / "LOCK"
+        self._current = root / "CURRENT"
+
+    def initialize(self) -> None:
+        self.segments.mkdir(parents=True, exist_ok=True)
+        self.snapshots.mkdir(exist_ok=True)
+
+    def exists(self) -> bool:
