@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import Self
+
+import numpy as np
+
+from .errors import CorruptIndexError
+from .kernels import Kernel, MappedSegment, create_kernel
+from .layout import Array, CorpusFile, PostingsFile
+from .manifest import IndexDirectory, Manifest, SegmentEntry
+from .records import Document
+
+_OPEN_ATTEMPTS = 10
+
+
+@dataclass(frozen=True, slots=True)
+class DomainTable:
+    names: tuple[str, ...]
+    sequence_domains: Array
+    token_counts: Array
+    document_counts: Array
+
+
+class Snapshot:
+    def __init__(
+        self,
+        directory: IndexDirectory,
+        manifest: Manifest,
+        segments: list[MappedSegment],
+        native: bool | None,
+    ) -> None:
+        self.manifest = manifest
+        self.segments = segments
+        self.kernel: Kernel = create_kernel(segments, native)
+        self._directory = directory
+
+    @classmethod
+    def open(cls, root: Path, native: bool | None = None) -> Self:
+        directory = IndexDirectory(root)
+        for attempt in range(_OPEN_ATTEMPTS):
+            try:
+                manifest = directory.load()
+                segments = [cls._map(directory, entry) for entry in manifest.segments]
+            except FileNotFoundError:
+                if not directory.exists() or attempt == _OPEN_ATTEMPTS - 1:
+                    raise
+            else:
+                return cls(directory, manifest, segments, native)
+        raise AssertionError("unreachable")
+
+    @staticmethod
+    def _map(directory: IndexDirectory, entry: SegmentEntry) -> MappedSegment:
+        postings = PostingsFile.open(entry.postings.check_size(directory.segments))
+        corpus = CorpusFile.open(entry.corpus.check_size(directory.segments))
+        if (
+            postings.shape.token_count != entry.token_count
+            or postings.shape.event_count != entry.event_count
+            or corpus.shape.token_count != entry.token_count
+            or corpus.shape.sequence_count != entry.sequence_count
+        ):
+            raise CorruptIndexError(f"segment {entry.postings.name} disagrees with the manifest")
+        return MappedSegment(entry.token_start, postings, corpus)
+
+    def verify_checksums(self) -> None:
+        for entry in self.manifest.segments:
+            entry.postings.check_content(self._directory.segments)
+            entry.corpus.check_content(self._directory.segments)
+
+    def persistent_bytes(self) -> int:
+        return self._directory.persistent_bytes(self.manifest)

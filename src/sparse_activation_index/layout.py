@@ -246,3 +246,4 @@ class PostingsFile:
         return begin, end
 
     def peak(self, feature: int) -> float:
+        if not self.shape.peaks:

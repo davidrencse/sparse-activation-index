@@ -87,3 +87,61 @@ def temporary_path(target: Path) -> Path:
 
 def publish_bytes(target: Path, payload: bytes) -> None:
     staging = temporary_path(target)
+    with staging.open("wb") as stream:
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
+    replace_file(staging, target)
+
+
+def publish_staged(target: Path) -> None:
+    staging = temporary_path(target)
+    sync_file(staging)
+    replace_file(staging, target)
+
+
+def remove_unreferenced(directory: Path, referenced: Iterable[str]) -> int:
+    keep = set(referenced)
+    removed = 0
+    for path in directory.iterdir():
+        if path.name in keep:
+            continue
+        try:
+            path.unlink()
+        except PermissionError:
+            continue
+        removed += 1
+    return removed
+
+
+class WriterLock:
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._descriptor: int | None = None
+
+    def __enter__(self) -> Self:
+        descriptor = os.open(self._path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            os.close(descriptor)
+            raise ConcurrentWriterError(f"{self._path} is held by another writer") from error
+        self._descriptor = descriptor
+        return self
+
+    def __exit__(
+        self,
+        kind: type[BaseException] | None,
+        value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        if self._descriptor is not None:
+            os.close(self._descriptor)
+            self._descriptor = None

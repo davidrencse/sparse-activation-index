@@ -129,3 +129,15 @@ class IndexDirectory:
         self.snapshots.mkdir(exist_ok=True)
 
     def exists(self) -> bool:
+        return self._current.exists()
+
+    def load(self) -> Manifest:
+        name, checksum = self._pointer()
+        payload = (self.snapshots / name).read_bytes()
+        if zlib.crc32(payload) != checksum:
+            raise CorruptIndexError(f"{self.snapshots / name}: checksum mismatch")
+        return Manifest.decode(payload)
+
+    def publish(self, manifest: Manifest) -> int:
+        payload = manifest.encode()
+        name = f"{manifest.generation:012d}.json"
