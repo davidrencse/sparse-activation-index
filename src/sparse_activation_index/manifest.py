@@ -141,3 +141,15 @@ class IndexDirectory:
     def publish(self, manifest: Manifest) -> int:
         payload = manifest.encode()
         name = f"{manifest.generation:012d}.json"
+        pointer = f"{name} {zlib.crc32(payload)}\n".encode()
+        publish_bytes(self.snapshots / name, payload)
+        publish_bytes(self._current, pointer)
+        return len(payload) + len(pointer)
+
+    def collect_garbage(self, manifest: Manifest) -> int:
+        files = (
+            record.name for entry in manifest.segments for record in (entry.postings, entry.corpus)
+        )
+        removed = remove_unreferenced(self.segments, files)
+        return removed + remove_unreferenced(self.snapshots, [self._pointer()[0]])
+

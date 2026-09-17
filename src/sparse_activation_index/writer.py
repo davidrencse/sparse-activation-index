@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterable
+from pathlib import Path
+from types import TracebackType
+from typing import Self
+
+import numpy as np
+
+from .errors import IncompatibleIndexError, InvalidActivationError
+from .layout import (
+    Array,
+    CorpusFile,
+    CorpusShape,
+    LayoutPolicy,
+    PostingsFile,
+    PostingsShape,
+    unsigned_dtype,
+)
+from .manifest import IndexDirectory, Manifest, SegmentEntry
+from .records import ActivationSequence, ActivationSource, Document, IndexSpec
+from .storage import FileRecord, WriterLock, publish_staged, temporary_path
+
+
+def new_segment_name() -> str:
+    return uuid.uuid4().hex
+
+
+def write_postings(
+    target: Path,
+    spec: IndexSpec,
+    policy: LayoutPolicy,
+    token_count: int,
+    positions: Array,
+    features: Array,
+    scores: Array,
+) -> FileRecord:
+    features = features.astype(unsigned_dtype(spec.feature_count), copy=False)
+    order = np.argsort(features, kind="stable")
+    counts = np.bincount(features, minlength=spec.feature_count)
+    keys = np.flatnonzero(counts)
+    sparse = policy.uses_sparse_directory(spec.feature_count, len(keys))
+    shape = PostingsShape(
+        feature_count=spec.feature_count,
+        key_count=len(keys),
+        token_count=token_count,
+        event_count=len(scores),
+        position_width=policy.position_width(token_count),
+        sparse=sparse,
+        peaks=policy.peaks,
+    )
+    postings = PostingsFile.create(temporary_path(target), shape)
+    if sparse:
+        postings.keys[:] = keys
+    postings.offsets[0] = 0
+    postings.offsets[1:] = np.cumsum(counts[keys] if sparse else counts)
+    postings.scores[:] = scores[order]
+    postings.positions[:] = positions[order]
+    if policy.peaks and len(scores):
+        fill_peaks(postings)
+    postings.flush()
+    del postings
+    publish_staged(target)
+    return FileRecord.describe(target)
+
+
+def fill_peaks(postings: PostingsFile) -> None:
+    offsets = postings.offsets.astype(np.int64)
+    occupied = np.flatnonzero(np.diff(offsets))
+    postings.peaks[occupied] = np.maximum.reduceat(postings.scores, offsets[:-1][occupied])
+
+
+def write_corpus(
+    target: Path,
+    vocabulary_size: int,
+    tokens: Array,
+    sequence_ends: Array,
+    sequence_documents: Array,
+    documents: bytes,
+) -> FileRecord:
+    shape = CorpusShape(
+        token_count=len(tokens),
+        sequence_count=len(sequence_ends),
+        document_bytes=len(documents),
+        token_width=unsigned_dtype(vocabulary_size).itemsize,
+    )
+    corpus = CorpusFile.create(temporary_path(target), shape)
+    corpus.tokens[:] = tokens
+    corpus.sequence_ends[:] = sequence_ends
+    corpus.sequence_documents[:] = sequence_documents
+    corpus.documents[:] = np.frombuffer(documents, dtype=np.uint8)
+    corpus.flush()
+    del corpus
+    publish_staged(target)
+    return FileRecord.describe(target)
+
+
+class _SegmentBuffer:
+    def __init__(self, spec: IndexSpec, token_start: int, document_start: int) -> None:
+        self._spec = spec
+        self.token_start = token_start
+        self.document_start = document_start
+        self.token_count = 0
+        self._tokens: list[Array] = []
+        self._ends: list[int] = []
+        self._document_ids: list[int] = []
+        self._documents: list[Document] = []
+        self._positions: list[Array] = []
+        self._features: list[Array] = []
+        self._scores: list[Array] = []
+
+    @property
+    def document_end(self) -> int:
+        return self.document_start + len(self._documents)
+
+    def append(self, sequence: ActivationSequence, continues: bool) -> None:
+        if not continues:
+            self._documents.append(sequence.document)
+        self._tokens.append(sequence.tokens)
+        self._positions.append(sequence.offsets.astype(np.int64) + self.token_count)
+        self._features.append(sequence.features)
+        self._scores.append(sequence.scores)
+        self.token_count += len(sequence.tokens)
+        self._ends.append(self.token_count)
+        self._document_ids.append(self.document_end - 1)
+
+    def write(self, directory: Path, policy: LayoutPolicy) -> SegmentEntry:
+        name = new_segment_name()
+        scores = np.concatenate(self._scores)
+        postings = write_postings(
+            directory / f"{name}.post",
+            self._spec,
+            policy,
+            self.token_count,
+            np.concatenate(self._positions),
+            np.concatenate(self._features),
+            scores,
+        )
+        corpus = write_corpus(
+            directory / f"{name}.corp",
+            self._spec.vocabulary_size,
+            np.concatenate(self._tokens),
+            np.asarray(self._ends),
+            np.asarray(self._document_ids),
+            b"".join(document.to_line() for document in self._documents),
+        )
+        return SegmentEntry(
+            token_start=self.token_start,
+            token_count=self.token_count,
+            event_count=len(scores),
+            sequence_count=len(self._ends),
+            document_start=self.document_start,

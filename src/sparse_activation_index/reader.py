@@ -71,3 +71,15 @@ class Snapshot:
 
     def persistent_bytes(self) -> int:
         return self._directory.persistent_bytes(self.manifest)
+
+    @cached_property
+    def feature_counts(self) -> Array:
+        counts = np.zeros(self.manifest.spec.feature_count, dtype=np.int64)
+        for segment in self.segments:
+            counts += segment.postings.feature_counts()
+        return counts
+
+    @cached_property
+    def sequence_ends(self) -> Array:
+        parts = [
+            segment.corpus.sequence_ends.astype(np.int64) + segment.base
