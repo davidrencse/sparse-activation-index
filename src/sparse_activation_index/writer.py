@@ -151,3 +151,22 @@ class _SegmentBuffer:
             event_count=len(scores),
             sequence_count=len(self._ends),
             document_start=self.document_start,
+            document_count=len(self._documents),
+            postings=postings,
+            corpus=corpus,
+        )
+
+
+class IndexWriter:
+    def __init__(
+        self,
+        root: Path,
+        spec: IndexSpec,
+        layout: LayoutPolicy | None = None,
+        commit_segments: int = 1,
+    ) -> None:
+        if commit_segments < 1:
+            raise ValueError("commit_segments must be positive")
+        self._directory = IndexDirectory(root)
+        self._directory.initialize()
+        self._commit_segments = commit_segments

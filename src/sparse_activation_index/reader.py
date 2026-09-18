@@ -83,3 +83,15 @@ class Snapshot:
     def sequence_ends(self) -> Array:
         parts = [
             segment.corpus.sequence_ends.astype(np.int64) + segment.base
+            for segment in self.segments
+        ]
+        return np.concatenate(parts) if parts else np.empty(0, np.int64)
+
+    @cached_property
+    def sequence_documents(self) -> Array:
+        parts = [segment.corpus.sequence_documents for segment in self.segments]
+        return np.concatenate(parts) if parts else np.empty(0, np.uint32)
+
+    @cached_property
+    def documents(self) -> tuple[Document, ...]:
+        return tuple(

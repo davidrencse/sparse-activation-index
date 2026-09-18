@@ -153,3 +153,14 @@ class IndexDirectory:
         removed = remove_unreferenced(self.segments, files)
         return removed + remove_unreferenced(self.snapshots, [self._pointer()[0]])
 
+    def persistent_bytes(self, manifest: Manifest) -> int:
+        name, _ = self._pointer()
+        metadata = (self.snapshots / name).stat().st_size + self._current.stat().st_size
+        return metadata + sum(entry.size for entry in manifest.segments)
+
+    def _pointer(self) -> tuple[str, int]:
+        try:
+            name, checksum = self._current.read_text("ascii").split()
+            return name, int(checksum)
+        except ValueError as error:
+            raise CorruptIndexError(f"{self._current}: malformed snapshot pointer") from error
