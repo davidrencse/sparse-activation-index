@@ -95,3 +95,15 @@ class Snapshot:
     @cached_property
     def documents(self) -> tuple[Document, ...]:
         return tuple(
+            Document.from_line(line)
+            for segment in self.segments
+            for line in segment.corpus.documents.tobytes().splitlines()
+        )
+
+    @cached_property
+    def domains(self) -> DomainTable:
+        names = tuple(sorted({document.domain for document in self.documents}))
+        codes = {name: code for code, name in enumerate(names)}
+        document_domains = np.array(
+            [codes[document.domain] for document in self.documents], dtype=np.int64
+        )

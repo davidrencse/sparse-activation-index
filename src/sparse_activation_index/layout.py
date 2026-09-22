@@ -250,3 +250,4 @@ class PostingsFile:
             return float("inf")
         slot = int(np.searchsorted(self.keys, feature)) if self.shape.sparse else feature
         return float(self.peaks[slot])
+

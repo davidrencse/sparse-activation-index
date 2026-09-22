@@ -170,3 +170,21 @@ class IndexWriter:
         self._directory = IndexDirectory(root)
         self._directory.initialize()
         self._commit_segments = commit_segments
+        self._lock = WriterLock(self._directory.lock)
+        self._spec = spec
+        self._requested_layout = layout
+        self._pending: list[SegmentEntry] = []
+        self.bytes_written = 0
+
+    def __enter__(self) -> Self:
+        self._lock.__enter__()
+        try:
+            self._manifest = self._recover()
+            self._last_document = self._load_last_document()
+            self._buffer = self._new_buffer()
+        except BaseException:
+            self._lock.__exit__(None, None, None)
+            raise
+        return self
+
+    def __exit__(
