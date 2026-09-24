@@ -1554,3 +1554,17 @@ dependencies = [
     { name = "pyyaml", marker = "sys_platform == 'linux'" },
     { name = "requests", marker = "sys_platform == 'linux'" },
 ]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/06/98/a8722fec4dfa617140520cf63468115062fae934b8b33e0151772574c3e1/ray-2.61.0-cp312-cp312-manylinux2014_aarch64.whl", hash = "sha256:6bbb8def51eb9fb44a7156b1fad2da0f1ea3036b7c92302fc5794d20737f8d52", size = 80344598, upload-time = "2026-12-05T00:20:27.639Z" },
+    { url = "https://files.pythonhosted.org/packages/ff/f6/58e467b39295d41cbac6742c505b36e804bd69c20f072ea8150ab1b4fe68/ray-2.61.0-cp312-cp312-manylinux2014_x86_64.whl", hash = "sha256:3e7ef39a5e79ada8bfcb426a3fdd97e83a63a0e4e2f0383e5defc220a33b8778", size = 81250341, upload-time = "2026-12-05T00:20:32.966Z" },
+]
+
+[[package]]
+name = "referencing"
+version = "0.37.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "attrs", marker = "sys_platform == 'linux'" },
+    { name = "rpds-py", marker = "sys_platform == 'linux'" },
+    { name = "typing-extensions", marker = "sys_platform == 'linux'" },
+]

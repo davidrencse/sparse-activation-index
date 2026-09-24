@@ -188,3 +188,22 @@ class IndexWriter:
         return self
 
     def __exit__(
+        self,
+        kind: type[BaseException] | None,
+        value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        try:
+            if kind is None:
+                self.commit()
+        finally:
+            self._lock.__exit__(kind, value, traceback)
+
+    @property
+    def manifest(self) -> Manifest:
+        return self._manifest
+
+    def append(self, sequence: ActivationSequence) -> None:
+        self._validate(sequence)
+        length = len(sequence.tokens)
+        limit = self._manifest.layout.segment_tokens

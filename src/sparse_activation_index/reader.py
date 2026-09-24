@@ -107,3 +107,15 @@ class Snapshot:
         document_domains = np.array(
             [codes[document.domain] for document in self.documents], dtype=np.int64
         )
+        sequence_domains = document_domains[self.sequence_documents]
+        lengths = np.diff(self.sequence_ends, prepend=0)
+        tokens = np.bincount(sequence_domains, weights=lengths, minlength=len(names))
+        return DomainTable(
+            names,
+            sequence_domains,
+            tokens.astype(np.int64),
+            np.bincount(document_domains, minlength=len(names)),
+        )
+
+    def sequences_at(self, positions: Array) -> Array:
+        return np.searchsorted(self.sequence_ends, positions, side="right")
