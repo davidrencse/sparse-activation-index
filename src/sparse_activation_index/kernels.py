@@ -151,3 +151,155 @@ def _load_library() -> ctypes.CDLL | None:
     for name in _LIBRARY_NAMES:
         candidate = files(__package__).joinpath(name)
         if isinstance(candidate, Path) and candidate.is_file():
+            library = ctypes.CDLL(str(candidate))
+            break
+    else:
+        return None
+    library.sai_abi_version.restype = ctypes.c_uint32
+    if library.sai_abi_version() != _ABI_VERSION:
+        raise ImportError("the native kernel does not match this package version")
+    pointer, size, i64, u32 = ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int64, ctypes.c_uint32
+    prefix: list[Any] = [pointer, size, u32]
+    signatures: dict[str, list[Any]] = {
+        "sai_count": [pointer],
+        "sai_gather": [pointer, pointer, i64],
+        "sai_top_k": [i64, pointer, pointer],
+        "sai_select": [pointer, i64, pointer, pointer],
+        "sai_windows": [pointer, pointer, pointer, i64, i64, pointer, pointer],
+    }
+    for symbol, arguments in signatures.items():
+        function = getattr(library, symbol)
+        function.argtypes = prefix + arguments
+        function.restype = i64
+    return library
+
+
+_LIBRARY = _load_library()
+
+
+def native_available() -> bool:
+    return _LIBRARY is not None
+
+
+def _fail(code: int) -> NoReturn:
+    if code == -3:
+        raise MemoryError("the native kernel ran out of memory")
+    raise CorruptIndexError(_KERNEL_ERRORS.get(code, f"native kernel error {code}"))
+
+
+def _checked(code: int) -> int:
+    if code < 0:
+        _fail(code)
+    return code
+
+
+class NativeKernel:
+    def __init__(self, segments: Sequence[MappedSegment]) -> None:
+        if _LIBRARY is None:
+            raise RuntimeError("the native kernel is not installed")
+        self._library = _LIBRARY
+        self._segments = segments
+        self._views = (_SegmentView * len(segments))(*map(self._view, segments))
+        self._address = ctypes.addressof(self._views)
+        self._size = len(segments)
+
+    @staticmethod
+    def _view(segment: MappedSegment) -> _SegmentView:
+        postings, corpus = segment.postings, segment.corpus
+        shape = postings.shape
+        return _SegmentView(
+            keys=postings.keys.ctypes.data if shape.sparse else None,
+            offsets=postings.offsets.ctypes.data,
+            scores=postings.scores.ctypes.data,
+            positions=postings.positions.ctypes.data,
+            peaks=postings.peaks.ctypes.data if shape.peaks else None,
+            tokens=corpus.tokens.ctypes.data,
+            base=segment.base,
+            event_count=shape.event_count,
+            token_count=shape.token_count,
+            key_count=shape.slot_count,
+            key_width=shape.key_dtype.itemsize,
+            position_width=shape.position_width,
+            token_width=corpus.shape.token_width,
+        )
+
+    def counts(self, feature: int) -> Array:
+        counts = np.empty(self._size, dtype=np.int64)
+        _checked(self._library.sai_count(self._address, self._size, feature, counts.ctypes.data))
+        return counts
+
+    def gather(self, feature: int) -> tuple[Array, Array]:
+        total = int(self.counts(feature).sum())
+        positions = np.empty(total, dtype=np.int64)
+        scores = np.empty(total, dtype=np.float32)
+        _checked(
+            self._library.sai_gather(
+                self._address,
+                self._size,
+                feature,
+                positions.ctypes.data,
+                scores.ctypes.data,
+                total,
+            )
+        )
+        return positions, scores
+
+    def top_k(self, feature: int, k: int) -> tuple[Array, Array]:
+        positions = np.empty(max(k, 0), dtype=np.int64)
+        scores = np.empty(max(k, 0), dtype=np.float32)
+        found = _checked(
+            self._library.sai_top_k(
+                self._address, self._size, feature, k, positions.ctypes.data, scores.ctypes.data
+            )
+        )
+        return positions[:found], scores[:found]
+
+    def select(self, feature: int, ranks: Array) -> tuple[Array, Array]:
+        ranks = np.ascontiguousarray(ranks, dtype=np.int64)
+        positions = np.empty(len(ranks), dtype=np.int64)
+        scores = np.empty(len(ranks), dtype=np.float32)
+        found = _checked(
+            self._library.sai_select(
+                self._address,
+                self._size,
+                feature,
+                ranks.ctypes.data,
+                len(ranks),
+                positions.ctypes.data,
+                scores.ctypes.data,
+            )
+        )
+        if found != len(ranks):
+            raise IndexError("rank exceeds the number of events for this feature")
+        return positions, scores
+
+    def windows(
+        self, feature: int, centers: Array, lows: Array, highs: Array, radius: int
+    ) -> tuple[Array, Array]:
+        shape = (len(centers), 2 * radius + 1)
+        tokens = np.full(shape, -1, dtype=np.int64)
+        overlay = np.zeros(shape, dtype=np.float32)
+        centers, lows, highs = (
+            np.ascontiguousarray(values, dtype=np.int64) for values in (centers, lows, highs)
+        )
+        _checked(
+            self._library.sai_windows(
+                self._address,
+                self._size,
+                feature,
+                centers.ctypes.data,
+                lows.ctypes.data,
+                highs.ctypes.data,
+                len(centers),
+                radius,
+                tokens.ctypes.data,
+                overlay.ctypes.data,
+            )
+        )
+        return tokens, overlay
+
+
+def create_kernel(segments: Sequence[MappedSegment], native: bool | None = None) -> Kernel:
+    if native is None:
+        native = native_available()
+    return NativeKernel(segments) if native else NumpyKernel(segments)

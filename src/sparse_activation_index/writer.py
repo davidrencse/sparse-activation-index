@@ -207,3 +207,21 @@ class IndexWriter:
         self._validate(sequence)
         length = len(sequence.tokens)
         limit = self._manifest.layout.segment_tokens
+        if length > limit:
+            raise InvalidActivationError(
+                f"a sequence of {length} tokens does not fit a {limit}-token segment"
+            )
+        if self._buffer.token_count + length > limit:
+            self._flush()
+            if len(self._pending) >= self._commit_segments:
+                self._publish()
+        self._buffer.append(sequence, continues=sequence.document == self._last_document)
+        self._last_document = sequence.document
+
+    def extend(self, sequences: Iterable[ActivationSequence]) -> None:
+        for sequence in sequences:
+            self.append(sequence)
+
+    def commit(self) -> Manifest:
+        self._flush()
+        if self._pending:

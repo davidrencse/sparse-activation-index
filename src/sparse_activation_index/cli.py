@@ -120,3 +120,19 @@ def _bench(arguments: argparse.Namespace) -> dict[str, Any]:
     from .bench.runner import BenchmarkConfig, run_benchmark
 
     summary = run_benchmark(
+        BenchmarkConfig(
+            trace=arguments.trace,
+            workspace=arguments.workspace,
+            output=arguments.output,
+            tokens=arguments.tokens,
+            runs=arguments.runs,
+            requests=arguments.requests,
+        )
+    )
+    return {layout["name"]: layout["decision"] for layout in summary["layouts"]}
+
+
+def _delphi(arguments: argparse.Namespace) -> dict[str, Any]:
+    from .bench.delphi import DelphiConfig, compare_with_delphi
+
+    report = compare_with_delphi(DelphiConfig(arguments.trace, arguments.index, arguments.cache))

@@ -253,3 +253,4 @@ class PostingsFile:
 
 
 @dataclass(frozen=True, slots=True)
+class CorpusShape:

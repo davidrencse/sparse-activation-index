@@ -79,3 +79,57 @@ class FeatureQuery:
             len(population), min(size, len(population)), replace=False, shuffle=False
         )
         return hits.take(np.sort(population[ranks]))
+
+    def sample_documents(self, feature: int, size: int, seed: int) -> Hits:
+        hits = self.postings(feature)
+        documents = self._snapshot.sequence_documents[self._snapshot.sequences_at(hits.positions)]
+        _, starts, counts = np.unique(documents, return_index=True, return_counts=True)
+        generator = np.random.default_rng(seed)
+        chosen = np.sort(
+            generator.choice(len(starts), min(size, len(starts)), replace=False, shuffle=False)
+        )
+        return hits.take(starts[chosen] + generator.integers(counts[chosen]))
+
+    def contexts(self, feature: int, positions: Array, radius: int) -> ContextWindows:
+        if radius < 0:
+            raise ValueError("radius must not be negative")
+        manifest = self._snapshot.manifest
+        centers = np.asarray(positions, dtype=np.int64)
+        if len(centers) and not (
+            int(centers.min()) >= 0 and int(centers.max()) < manifest.token_count
+        ):
+            raise IndexError("context position is outside the corpus")
+        ends = self._snapshot.sequence_ends
+        sequences = self._snapshot.sequences_at(centers)
+        starts = np.where(sequences > 0, ends[sequences - 1], 0) if len(centers) else centers
+        lows = np.maximum(starts, centers - radius)
+        highs = np.minimum(ends[sequences], centers + radius + 1)
+        order = np.argsort(centers, kind="stable")
+        inverse = np.argsort(order, kind="stable")
+        tokens, overlay = self._kernel.windows(
+            self._feature(feature), centers[order], lows[order], highs[order], radius
+        )
+        return ContextWindows(centers, lows, highs, tokens[inverse], overlay[inverse])
+
+    def domain_statistics(self, feature: int) -> list[DomainStatistics]:
+        table = self._snapshot.domains
+        sequences = self._snapshot.sequences_at(self.postings(feature).positions)
+        size = len(table.names)
+        hits = np.bincount(table.sequence_domains[sequences], minlength=size)
+        _, first = np.unique(self._snapshot.sequence_documents[sequences], return_index=True)
+        hit_documents = np.bincount(table.sequence_domains[sequences[first]], minlength=size)
+        return [
+            DomainStatistics(
+                name,
+                int(hits[code]),
+                int(table.token_counts[code]),
+                int(hit_documents[code]),
+                int(table.document_counts[code]),
+            )
+            for code, name in enumerate(table.names)
+        ]
+
+    def _feature(self, feature: int) -> int:
+        if not 0 <= feature < self._snapshot.manifest.spec.feature_count:
+            raise IndexError(f"feature {feature} is outside the dictionary")
+        return feature
