@@ -104,3 +104,73 @@ def _merge_postings(
     if sparse:
         output.keys[:] = keys
         output.offsets[:-1] = starts[:-1][keys]
+        output.offsets[-1] = starts[-1]
+    else:
+        output.offsets[:] = starts
+
+    cursors = starts[:-1].copy()
+    for entry in group:
+        source = PostingsFile.open(directory / entry.postings.name)
+        destinations = _destinations(source, cursors)
+        output.scores[destinations] = source.scores
+        output.positions[destinations] = source.positions.astype(np.int64) + (
+            entry.token_start - group[0].token_start
+        )
+        cursors += source.feature_counts()
+    if layout.peaks and shape.event_count:
+        fill_peaks(output)
+    output.flush()
+    del output
+    _verify_merge(directory, temporary_path(target), starts[:-1], group)
+    publish_staged(target)
+    return FileRecord.describe(target)
+
+
+def _destinations(source: PostingsFile, cursors: Array) -> Array:
+    counts = source.feature_counts()
+    origins = np.cumsum(counts) - counts
+    destinations: Array = np.repeat(cursors - origins, counts) + np.arange(source.shape.event_count)
+    return destinations
+
+
+def _verify_merge(
+    directory: Path, merged_path: Path, starts: Array, group: Sequence[SegmentEntry]
+) -> None:
+    merged = PostingsFile.open(merged_path)
+    cursors = starts.copy()
+    for entry in group:
+        source = PostingsFile.open(directory / entry.postings.name)
+        destinations = _destinations(source, cursors)
+        shift = entry.token_start - group[0].token_start
+        if not (
+            np.array_equal(
+                merged.scores[destinations].view(np.uint32), source.scores.view(np.uint32)
+            )
+            and np.array_equal(
+                merged.positions[destinations], source.positions.astype(np.int64) + shift
+            )
+        ):
+            raise CorruptIndexError(f"{merged_path}: merged postings differ from {entry.postings}")
+        cursors += source.feature_counts()
+
+
+def _merge_corpora(
+    directory: Path, target: Path, spec: IndexSpec, group: Sequence[SegmentEntry]
+) -> FileRecord:
+    for entry in group:
+        entry.corpus.check_content(directory)
+    corpora = [CorpusFile.open(directory / entry.corpus.name) for entry in group]
+    base = group[0].token_start
+    return write_corpus(
+        target,
+        spec.vocabulary_size,
+        np.concatenate([corpus.tokens for corpus in corpora]),
+        np.concatenate(
+            [
+                corpus.sequence_ends.astype(np.int64) + entry.token_start - base
+                for corpus, entry in zip(corpora, group, strict=True)
+            ]
+        ),
+        np.concatenate([corpus.sequence_documents for corpus in corpora]),
+        b"".join(corpus.documents.tobytes() for corpus in corpora),
+    )

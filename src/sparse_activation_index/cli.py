@@ -136,3 +136,19 @@ def _delphi(arguments: argparse.Namespace) -> dict[str, Any]:
     from .bench.delphi import DelphiConfig, compare_with_delphi
 
     report = compare_with_delphi(DelphiConfig(arguments.trace, arguments.index, arguments.cache))
+    arguments.output.parent.mkdir(parents=True, exist_ok=True)
+    arguments.output.write_text(json.dumps(report, indent=1), "utf-8")
+    return report
+
+
+def _figure(arguments: argparse.Namespace) -> dict[str, Any]:
+    from .bench.figure import draw_tradeoff
+
+    draw_tradeoff(arguments.summary, arguments.output)
+    return {"figure": str(arguments.output)}
+
+
+def _describe(snapshot: Snapshot) -> dict[str, Any]:
+    manifest = snapshot.manifest
+    size = snapshot.persistent_bytes()
+    return {

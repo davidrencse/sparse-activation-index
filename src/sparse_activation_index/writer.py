@@ -225,3 +225,21 @@ class IndexWriter:
     def commit(self) -> Manifest:
         self._flush()
         if self._pending:
+            self._publish()
+        return self._manifest
+
+    def _recover(self) -> Manifest:
+        if not self._directory.exists():
+            manifest = Manifest(0, self._spec, self._requested_layout or LayoutPolicy())
+            self.bytes_written += self._directory.publish(manifest)
+        manifest = self._directory.load()
+        if manifest.spec != self._spec:
+            raise IncompatibleIndexError(
+                f"{self._directory.root} was built from a different model, SAE or corpus"
+            )
+        if self._requested_layout not in (None, manifest.layout):
+            raise IncompatibleIndexError(
+                f"{self._directory.root} uses {manifest.layout}, not {self._requested_layout}"
+            )
+        self._directory.collect_garbage(manifest)
+        return manifest
