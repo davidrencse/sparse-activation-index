@@ -152,3 +152,18 @@ def _describe(snapshot: Snapshot) -> dict[str, Any]:
     manifest = snapshot.manifest
     size = snapshot.persistent_bytes()
     return {
+        "generation": manifest.generation,
+        "layout": asdict(manifest.layout),
+        "segments": len(manifest.segments),
+        "documents": manifest.document_count,
+        "sequences": manifest.sequence_count,
+        "tokens": manifest.token_count,
+        "events": manifest.event_count,
+        "persistent_bytes": size,
+        "bytes_per_event": size / max(manifest.event_count, 1),
+    }
+
+
+def _device(name: str) -> Any:
+    import torch
+

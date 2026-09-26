@@ -1,0 +1,62 @@
+# Sparse Activation Index
+
+[![ci](https://github.com/davidrencse/sparse-activation-index/actions/workflows/ci.yml/badge.svg)](https://github.com/davidrencse/sparse-activation-index/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
+![C++20](https://img.shields.io/badge/kernel-C%2B%2B20-00599c)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
+
+**A search engine for the internal features of a language model.** Run the model once, index every sparse autoencoder activation, then retrieve any feature's strongest, representative and surrounding examples in microseconds on a CPU, without running the model again.
+
+| Lossless | Compact | Fast | Durable |
+|:---:|:---:|:---:|:---:|
+| 0 mismatches across 16.0M events | 6.26 bytes per event, 24.2% below uint32 | 42 µs median top-10 with context | Tested by killing the process mid-write |
+
+<sub>Measured at 1M tokens with a warm cache. See [Results](#results) for method and [Limitations](#limitations) for scope.</sub>
+
+## Contents
+
+[Motivation](#motivation) · [Research question](#research-question) · [Architecture](#architecture) · [Storage format](#storage-format) · [Query engine](#query-engine) · [Durability](#durability) · [Results](#results) · [Quick start](#quick-start) · [Reproduce](#reproduce) · [Limitations](#limitations) · [Roadmap](#roadmap) · [References](#references)
+
+## Motivation
+
+Models pack more concepts than they have dimensions, so single neurons are hard to interpret [[6]](#ref-6). A sparse autoencoder (SAE) decomposes a model's hidden state into a wide dictionary of features, only a few of which are active on each token [[1]](#ref-1)[[2]](#ref-2). To interpret a feature, a researcher needs to know where it fired, how strongly, and in what context.
+
+The model emits activations in **token order**, but researchers ask for them in **feature order**. At 16 active features per token, 10 million tokens produce 160 million events, and answering a question by scanning them all does not scale. Anthropic describes this data-reorganization problem as a central engineering challenge of scaling interpretability [[3]](#ref-3).
+
+This project treats it as an information retrieval problem: features are the terms, tokens are the documents, and activations are the postings of an inverted index [[8]](#ref-8).
+
+## Research question
+
+> When an activation cache grows in immutable segments, at what segment size and feature occupancy do compact positions and sparse directories pay for themselves in disk space, and what query latency do they cost?
+
+The acceptance rule is fixed in code (`DecisionRule` in [`runner.py`](src/sparse_activation_index/bench/runner.py)). A layout passes when, against uint32 positions with a dense directory at the same segment size, it:
+
+1. uses at least **15% less** total persistent storage,
+2. adds at most **20%** to warm p95 latency for top-10 with contexts, judged at the upper end of the 95% interval, and
+3. reproduces every event **exactly**, including float32 score bits.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph SRC["Data sources, pinned by revision"]
+        W["Wikipedia<br/>Parquet"]
+        P["Permissive Python code<br/>Parquet"]
+    end
+
+    subgraph EXT["Extraction, GPU"]
+        T["Shuffle, deduplicate,<br/>tokenize"]
+        M["Pythia-70M<br/>truncated at the hook layer"]
+        S["Top-16 SAE encoder<br/>32,768 features"]
+        T --> M --> S
+    end
+
+    subgraph TR["Trace, token order"]
+        Q["Bounded queue"]
+        R[("Append-only trace")]
+        Q --> R
+    end
+
+    subgraph IDX["Index, feature order"]
+        B["Segment builder"]
+        G[("Immutable segments")]

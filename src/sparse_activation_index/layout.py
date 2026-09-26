@@ -255,3 +255,4 @@ class PostingsFile:
 @dataclass(frozen=True, slots=True)
 class CorpusShape:
     token_count: int
+    sequence_count: int

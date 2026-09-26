@@ -243,3 +243,5 @@ class IndexWriter:
             )
         self._directory.collect_garbage(manifest)
         return manifest
+
+    def _load_last_document(self) -> Document | None:
