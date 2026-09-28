@@ -245,3 +245,4 @@ class IndexWriter:
         return manifest
 
     def _load_last_document(self) -> Document | None:
+        for entry in reversed(self._manifest.segments):

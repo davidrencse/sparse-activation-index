@@ -256,3 +256,5 @@ class PostingsFile:
 class CorpusShape:
     token_count: int
     sequence_count: int
+    document_bytes: int
+    token_width: int

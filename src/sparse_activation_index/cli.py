@@ -167,3 +167,19 @@ def _describe(snapshot: Snapshot) -> dict[str, Any]:
 def _device(name: str) -> Any:
     import torch
 
+    if name == "auto":
+        name = "cuda" if torch.cuda.is_available() else "cpu"
+    return torch.device(name)
+
+
+def _layout(arguments: argparse.Namespace) -> LayoutPolicy:
+    return LayoutPolicy(
+        arguments.segment_tokens, arguments.directory, arguments.positions, arguments.peaks
+    )
+
+
+def _add_layout(parser: argparse.ArgumentParser) -> None:
+    defaults = LayoutPolicy()
+    parser.add_argument("--segment-tokens", type=int, default=defaults.segment_tokens)
+    parser.add_argument("--directory", type=DirectoryKind, default=defaults.directory)
+    parser.add_argument("--positions", type=PositionKind, default=defaults.positions)
