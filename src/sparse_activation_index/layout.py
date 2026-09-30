@@ -258,3 +258,4 @@ class CorpusShape:
     sequence_count: int
     document_bytes: int
     token_width: int
+

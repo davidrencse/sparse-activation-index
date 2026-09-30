@@ -246,3 +246,5 @@ class IndexWriter:
 
     def _load_last_document(self) -> Document | None:
         for entry in reversed(self._manifest.segments):
+            if entry.document_count:
+                corpus = CorpusFile.open(entry.corpus.check_size(self._directory.segments))

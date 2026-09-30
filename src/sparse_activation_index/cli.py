@@ -183,3 +183,82 @@ def _add_layout(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--segment-tokens", type=int, default=defaults.segment_tokens)
     parser.add_argument("--directory", type=DirectoryKind, default=defaults.directory)
     parser.add_argument("--positions", type=PositionKind, default=defaults.positions)
+    parser.add_argument("--peaks", action="store_true")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="sai")
+    commands = parser.add_subparsers(required=True)
+
+    def add(name: str, handler: Command) -> argparse.ArgumentParser:
+        command = commands.add_parser(name)
+        command.set_defaults(handler=handler)
+        return command
+
+    extract = add("extract", _extract)
+    extract.add_argument("trace", type=Path)
+    extract.add_argument("--tokens", type=int, default=100_000)
+    extract.add_argument("--device", default="auto")
+
+    parity = add("parity", _parity)
+    parity.add_argument("--sequences", type=int, default=64)
+    parity.add_argument("--device", default="auto")
+
+    build = add("build", _build)
+    build.add_argument("trace", type=Path)
+    build.add_argument("index", type=Path)
+    build.add_argument("--tokens", type=int)
+    build.add_argument("--commit-segments", type=int, default=1)
+    _add_layout(build)
+
+    compaction = add("compact", _compact)
+    compaction.add_argument("index", type=Path)
+    _add_layout(compaction)
+
+    inspect = add("inspect", _inspect)
+    inspect.add_argument("index", type=Path)
+
+    verify = add("verify", _verify)
+    verify.add_argument("trace", type=Path)
+    verify.add_argument("index", type=Path)
+    verify.add_argument("--features", type=int, default=100)
+    verify.add_argument("--seed", type=int, default=0)
+
+    query = add("query", _query)
+    query.add_argument("index", type=Path)
+    query.add_argument("feature", type=int)
+    query.add_argument("--limit", type=int, default=10)
+    query.add_argument("--radius", type=int, default=12)
+    query.add_argument("--seed", type=int, default=0)
+
+    bench = add("bench", _bench)
+    bench.add_argument("trace", type=Path)
+    bench.add_argument("workspace", type=Path)
+    bench.add_argument("output", type=Path)
+    bench.add_argument("--tokens", type=int)
+    bench.add_argument("--runs", type=int, default=10)
+    bench.add_argument("--requests", type=int, default=300)
+
+    delphi = add("bench-delphi", _delphi)
+    delphi.add_argument("trace", type=Path)
+    delphi.add_argument("index", type=Path)
+    delphi.add_argument("cache", type=Path)
+    delphi.add_argument("output", type=Path)
+
+    figure = add("figure", _figure)
+    figure.add_argument("summary", type=Path)
+    figure.add_argument("output", type=Path)
+    return parser
+
+
+def main() -> int:
+    arguments = _parser().parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        result = arguments.handler(arguments)
+    except (ActivationIndexError, FileNotFoundError, IndexError, ValueError) as error:
+        print(f"sai: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
