@@ -259,3 +259,4 @@ class CorpusShape:
     document_bytes: int
     token_width: int
 
+    def sections(self) -> list[_Section]:

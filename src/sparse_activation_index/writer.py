@@ -248,3 +248,4 @@ class IndexWriter:
         for entry in reversed(self._manifest.segments):
             if entry.document_count:
                 corpus = CorpusFile.open(entry.corpus.check_size(self._directory.segments))
+                return Document.from_line(corpus.documents.tobytes().splitlines()[-1])

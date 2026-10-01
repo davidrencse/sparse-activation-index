@@ -82,3 +82,31 @@ def verify_against_trace(
         boundary_mismatches=int(not boundaries_equal) + int(not documents_equal),
         features_replayed=len(features),
         query_mismatches=query_mismatches,
+    )
+
+
+def _event_windows(
+    trace: Trace, segment: MappedSegment, span: slice
+) -> Iterator[tuple[tuple[Array, Array], tuple[Array, Array]]]:
+    postings = segment.postings
+    features = postings.event_features()
+    for begin in range(0, span.stop - span.start, _SCAN_TOKENS):
+        end = min(begin + _SCAN_TOKENS, span.stop - span.start)
+        chosen = np.flatnonzero((postings.positions >= begin) & (postings.positions < end))
+        window = slice(span.start + begin, span.start + end)
+        yield (
+            _canonical_trace(trace.features[window], trace.scores[window]),
+            _canonical_events(
+                postings.positions[chosen].astype(np.int64) - begin,
+                features[chosen],
+                postings.scores[chosen],
+            ),
+        )
+
+
+def _canonical_trace(features: Array, scores: Array) -> tuple[Array, Array]:
+    rows = np.repeat(np.arange(len(features), dtype=np.uint64), features.shape[1])
+    kept = scores.ravel() > 0
+    return _canonical_events(rows[kept], features.ravel()[kept], scores.ravel()[kept])
+
+
