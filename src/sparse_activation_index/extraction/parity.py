@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from itertools import islice
+
+import numpy as np
+import torch
+from sparsify import SparseCoder
+
+from .config import DEFAULT_SOURCES, ModelConfig, SequencePolicy
+from .inference import ActivationExtractor, autoencoder_directory
+from .sources import token_sequences
+
+
+@dataclass(frozen=True, slots=True)
+class ParityReport:
+    tokens: int
+    tokens_with_different_features: int
+    differences_at_cutoff_ties: int
+    maximum_score_error: float
+
+    @property
+    def matches(self) -> bool:
+        return self.tokens_with_different_features == self.differences_at_cutoff_ties
+
+
+def compare_with_sparsify(
+    device: torch.device, sequences: int = 64, tolerance: float = 1e-5
+) -> ParityReport:
+    config = ModelConfig()
+    extractor = ActivationExtractor(config, device)
+    reference = SparseCoder.load_from_disk(
+        autoencoder_directory(config.autoencoder, config.hookpoint), device=device
+    ).to(torch.float32)
+    selected = list(
+        islice(token_sequences(DEFAULT_SOURCES, SequencePolicy(), extractor.tokenize), sequences)
+    )
+    lengths = torch.tensor([len(sequence.tokens) for sequence in selected])
+    padded = torch.zeros(len(selected), int(lengths.max()), dtype=torch.int64)
+    for row, sequence in enumerate(selected):

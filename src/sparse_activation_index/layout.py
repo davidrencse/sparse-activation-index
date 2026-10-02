@@ -260,3 +260,5 @@ class CorpusShape:
     token_width: int
 
     def sections(self) -> list[_Section]:
+        return [
+            _Section("tokens", np.dtype(f"<u{self.token_width}"), self.token_count),

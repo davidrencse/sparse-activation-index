@@ -110,3 +110,31 @@ def _canonical_trace(features: Array, scores: Array) -> tuple[Array, Array]:
     return _canonical_events(rows[kept], features.ravel()[kept], scores.ravel()[kept])
 
 
+def _canonical_events(positions: Array, features: Array, scores: Array) -> tuple[Array, Array]:
+    identities = positions.astype(np.uint64) << np.uint64(32) | features.astype(np.uint64)
+    order = np.argsort(identities)
+    return identities[order], scores.view(np.uint32)[order]
+
+
+def _queries_match(query: FeatureQuery, trace: Trace, feature: int, seed: int) -> bool:
+    positions, scores = scan_feature(trace, feature)
+    ranked = rank_order(positions, scores)
+    total = len(positions)
+    generator = np.random.default_rng(seed)
+    uniform = np.sort(generator.choice(total, min(32, total), replace=False, shuffle=False))
+    band = ranked[total // 4 : -(-3 * total // 4)]
+    generator = np.random.default_rng(seed)
+    middle = np.sort(
+        band[generator.choice(len(band), min(32, len(band)), replace=False, shuffle=False)]
+    )
+    expectations = (
+        (query.postings(feature), slice(None)),
+        (query.top_k(feature, 10), ranked[:10]),
+        (query.sample_uniform(feature, 32, seed), uniform),
+        (query.sample_middle(feature, 32, seed), middle),
+    )
+    return query.count(feature) == total and all(
+        np.array_equal(hits.positions, positions[chosen])
+        and np.array_equal(hits.scores.view(np.uint32), scores[chosen].view(np.uint32))
+        for hits, chosen in expectations
+    )
