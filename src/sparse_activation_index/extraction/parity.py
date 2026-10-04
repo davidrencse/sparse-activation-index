@@ -38,3 +38,10 @@ def compare_with_sparsify(
     lengths = torch.tensor([len(sequence.tokens) for sequence in selected])
     padded = torch.zeros(len(selected), int(lengths.max()), dtype=torch.int64)
     for row, sequence in enumerate(selected):
+        padded[row, : lengths[row]] = torch.from_numpy(sequence.tokens)
+
+    different = ties = tokens = 0
+    error = 0.0
+    activations = extractor.activations(padded, lengths)
+    for chunk in activations.split(2048):
+        features, scores = extractor.autoencoder.encode(chunk)

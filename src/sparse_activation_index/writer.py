@@ -250,3 +250,5 @@ class IndexWriter:
                 corpus = CorpusFile.open(entry.corpus.check_size(self._directory.segments))
                 return Document.from_line(corpus.documents.tobytes().splitlines()[-1])
         return None
+
+    def _new_buffer(self) -> _SegmentBuffer:
