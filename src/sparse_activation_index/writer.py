@@ -252,3 +252,4 @@ class IndexWriter:
         return None
 
     def _new_buffer(self) -> _SegmentBuffer:
+        entries = [*self._manifest.segments, *self._pending]

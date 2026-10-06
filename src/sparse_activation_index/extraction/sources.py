@@ -83,3 +83,39 @@ def _tokenized(
             yield document, tokens[: policy.maximum_document_tokens]
         pending.clear()
 
+    documents = shuffled(
+        read_documents(source), policy.shuffle_documents, f"{policy.seed}:{source.domain}"
+    )
+    for document, text in documents:
+        key = _digest(document.key.encode())
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        pending.append((document, text[: policy.maximum_document_tokens * _CHARACTERS_PER_TOKEN]))
+        if len(pending) == _TOKENIZE_DOCUMENTS:
+            yield from drain()
+    yield from drain()
+
+
+def token_sequences(
+    sources: Sequence[ParquetSource], policy: SequencePolicy, tokenize: Tokenize
+) -> Iterator[TokenSequence]:
+    streams = [_tokenized(source, policy, tokenize) for source in sources]
+    produced = [0] * len(sources)
+    seen: set[bytes] = set()
+    while True:
+        lane = min(range(len(streams)), key=produced.__getitem__)
+        item = next(streams[lane], None)
+        if item is None:
+            return
+        document, tokens = item
+        for begin in range(0, len(tokens), policy.context_length):
+            chunk = np.asarray(tokens[begin : begin + policy.context_length], dtype=np.int64)
+            if len(chunk) < policy.minimum_length:
+                continue
+            digest = _digest(chunk.tobytes())
+            if digest in seen:
+                continue
+            seen.add(digest)
+            produced[lane] += len(chunk)
+            yield TokenSequence(document, chunk)

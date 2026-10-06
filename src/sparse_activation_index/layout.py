@@ -263,3 +263,4 @@ class CorpusShape:
         return [
             _Section("tokens", np.dtype(f"<u{self.token_width}"), self.token_count),
             _Section("sequence_ends", np.dtype("<u4"), self.sequence_count),
+            _Section("sequence_documents", np.dtype("<u4"), self.sequence_count),

@@ -45,3 +45,9 @@ def compare_with_sparsify(
     activations = extractor.activations(padded, lengths)
     for chunk in activations.split(2048):
         features, scores = extractor.autoencoder.encode(chunk)
+        with torch.inference_mode():
+            expected = reference.encode(chunk)
+        ours = _dense(features, scores, extractor.autoencoder.feature_count)
+        theirs = _dense(
+            expected.top_indices, expected.top_acts, extractor.autoencoder.feature_count
+        )
