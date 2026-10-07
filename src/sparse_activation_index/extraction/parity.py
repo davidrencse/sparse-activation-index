@@ -51,3 +51,10 @@ def compare_with_sparsify(
         theirs = _dense(
             expected.top_indices, expected.top_acts, extractor.autoencoder.feature_count
         )
+        mismatched = ((ours > 0) != (theirs > 0)).any(dim=1)
+        cutoff_gap = (scores.amin(dim=1) - expected.top_acts.amin(dim=1)).abs()
+        tokens += len(chunk)
+        different += int(mismatched.sum())
+        ties += int((mismatched & (cutoff_gap <= tolerance)).sum())
+        shared = (ours > 0) & (theirs > 0)
+        error = max(error, float((ours - theirs).abs()[shared].max()))

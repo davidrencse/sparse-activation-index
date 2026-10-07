@@ -77,3 +77,36 @@ class ActivationExtractor:
             return []
         encoded: list[list[int]] = self.tokenizer(texts, add_special_tokens=False, verbose=False)[
             "input_ids"
+        ]
+        return encoded
+
+    @torch.inference_mode()
+    def activations(self, tokens: Tensor, lengths: Tensor) -> Tensor:
+        self._model(input_ids=tokens.to(self.device), use_cache=False)
+        captured, self._captured = self._captured, None
+        if captured is None:
+            raise RuntimeError("the hookpoint did not fire")
+        mask = torch.arange(tokens.shape[1]) < lengths[:, None]
+        return captured[mask.to(self.device)]
+
+    def extract(self, tokens: Tensor, lengths: Tensor) -> tuple[Tensor, Tensor]:
+        features, scores = self.autoencoder.encode(self.activations(tokens, lengths))
+        return features, scores
+
+    def _load_model(self, config: ModelConfig, device: torch.device) -> Any:
+        model = GPTNeoXModel.from_pretrained(
+            config.model.repository, revision=config.model.revision, dtype=torch.float32
+        )
+        family, layer, _ = config.hookpoint.split(".", 2)
+        if family != "layers":
+            raise ValueError(f"unsupported hookpoint {config.hookpoint}")
+        model.layers = model.layers[: int(layer) + 1]
+        model.get_submodule(config.hookpoint).register_forward_hook(self._capture)
+        return model.eval().to(device)
+
+    def _capture(self, module: Any, inputs: Any, output: Tensor) -> None:
+        self._captured = output
+
+
+def load_tokenizer(config: ModelConfig) -> Any:
+    return AutoTokenizer.from_pretrained(config.model.repository, revision=config.model.revision)
