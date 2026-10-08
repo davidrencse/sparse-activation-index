@@ -255,3 +255,4 @@ class IndexWriter:
         entries = [*self._manifest.segments, *self._pending]
         if not entries:
             return _SegmentBuffer(self._spec, 0, 0)
+        last = entries[-1]

@@ -108,3 +108,50 @@ def extract_trace(
         autoencoder.feature_count, extractor.vocabulary_size, autoencoder.k, model, policy, sources
     )
     with TraceWriter(root, spec, autoencoder.k) as writer:
+        initial_tokens = writer.token_count
+        sequences = islice(
+            token_sequences(sources, policy, extractor.tokenize), writer.sequence_count, None
+        )
+        background = _BackgroundWriter(writer, commit_batches)
+        try:
+            for batch in _batches(sequences, token_target - initial_tokens, batch_sequences):
+                background.put(_infer(extractor, batch))
+        finally:
+            background.close()
+        return ExtractionReport(
+            tokens=writer.token_count,
+            sequences=writer.sequence_count,
+            documents=writer.document_count,
+            added_tokens=writer.token_count - initial_tokens,
+            seconds=time.perf_counter() - started,
+        )
+
+
+def _batches(
+    sequences: Iterator[TokenSequence], token_budget: int, size: int
+) -> Iterator[tuple[TokenSequence, ...]]:
+    remaining = token_budget
+    if remaining <= 0:
+        return
+    for batch in batched(sequences, size):
+        yield batch
+        remaining -= sum(len(sequence.tokens) for sequence in batch)
+        if remaining <= 0:
+            return
+
+
+def _infer(extractor: ActivationExtractor, batch: tuple[TokenSequence, ...]) -> TraceBatch:
+    lengths = np.array([len(sequence.tokens) for sequence in batch])
+    padded = np.zeros((len(batch), int(lengths.max())), dtype=np.int64)
+    for row, sequence in enumerate(batch):
+        padded[row, : lengths[row]] = sequence.tokens
+    features, scores = extractor.extract(torch.from_numpy(padded), torch.from_numpy(lengths))
+    if not bool(torch.isfinite(scores).all()):
+        raise ValueError("the autoencoder produced nonfinite scores")
+    return TraceBatch(
+        documents=[sequence.document for sequence in batch],
+        lengths=lengths,
+        tokens=np.concatenate([sequence.tokens for sequence in batch]),
+        features=features.cpu().numpy(),
+        scores=scores.cpu().numpy(),
+    )

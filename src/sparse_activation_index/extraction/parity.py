@@ -58,3 +58,9 @@ def compare_with_sparsify(
         ties += int((mismatched & (cutoff_gap <= tolerance)).sum())
         shared = (ours > 0) & (theirs > 0)
         error = max(error, float((ours - theirs).abs()[shared].max()))
+    return ParityReport(tokens, different, ties, float(np.float32(error)))
+
+
+def _dense(features: torch.Tensor, scores: torch.Tensor, width: int) -> torch.Tensor:
+    dense = torch.zeros(len(features), width, device=features.device)
+    return dense.scatter_(1, features, scores)
