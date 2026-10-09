@@ -267,3 +267,4 @@ class CorpusShape:
             _Section("documents", np.dtype("u1"), self.document_bytes),
         ]
 
+    def header(self) -> bytes:

@@ -57,3 +57,27 @@ def layout_variants() -> list[LayoutVariant]:
                     LayoutPolicy(tokens, directory, positions, peaks),
                     f"{tokens}-wide-dense",
                 )
+            )
+    single = LayoutPolicy(SINGLE_SEGMENT_TOKENS, DirectoryKind.DENSE, PositionKind.WIDE)
+    variants.append(LayoutVariant("single-wide-dense", single, "single-wide-dense"))
+    return variants
+
+
+def select_requests(counts: Array, size: int, seed: int) -> dict[str, Array]:
+    generator = np.random.default_rng(seed)
+    active = np.flatnonzero(counts)
+    strata = {
+        "uniform": active,
+        "rare": np.flatnonzero((counts >= 1) & (counts < 10)),
+        "medium": np.flatnonzero((counts >= 10) & (counts < 1000)),
+        "frequent": np.flatnonzero(counts >= 1000),
+    }
+    requests = {
+        name: generator.choice(population, size)
+        for name, population in strata.items()
+        if len(population)
+    }
+    requests["hit_weighted"] = generator.choice(
+        active, size, p=counts[active] / counts[active].sum()
+    )
+    return requests
