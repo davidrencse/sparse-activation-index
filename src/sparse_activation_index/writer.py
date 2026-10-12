@@ -258,3 +258,4 @@ class IndexWriter:
         last = entries[-1]
         return _SegmentBuffer(self._spec, last.token_end, last.document_start + last.document_count)
 
+    def _validate(self, sequence: ActivationSequence) -> None:

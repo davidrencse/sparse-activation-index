@@ -87,3 +87,40 @@ def compare_with_delphi(config: DelphiConfig) -> dict[str, Any]:
         "delphi": [],
     }
     for splits in config.splits:
+        root = config.cache / f"splits-{splits}"
+        save_seconds = _write_native_cache(trace, root, splits)
+        latencies = []
+        mismatches = 0
+        error = 0.0
+        for feature in features:
+            _isolated_query(root, feature)
+            started = time.perf_counter()
+            locations, activations = _isolated_query(root, feature)
+            latencies.append(time.perf_counter() - started)
+            hits = query.postings(feature)
+            kept = hits.scores > _ACTIVATION_FLOOR
+            positions = starts[locations[:, 0]] + locations[:, 1]
+            if np.array_equal(positions, hits.positions[kept]):
+                error = max(error, float(np.abs(activations - hits.scores[kept]).max()))
+            else:
+                mismatches += 1
+        started = time.perf_counter()
+        for path in sorted((root / _MODULE).glob("*.safetensors")):
+            TensorBuffer(path.as_posix(), _MODULE).load_data_per_latent()
+        report["delphi"].append(
+            {
+                "splits": splits,
+                "persistent_bytes": sum(path.stat().st_size for path in (root / _MODULE).iterdir()),
+                "score_dtype": "float16",
+                "save_seconds": save_seconds,
+                "isolated_postings": _milliseconds(latencies),
+                "full_iteration_seconds": time.perf_counter() - started,
+                "position_mismatches": mismatches,
+                "maximum_score_error": error,
+            }
+        )
+    started = time.perf_counter()
+    for feature in np.flatnonzero(counts).tolist():
+        query.postings(feature)
+    report["index"]["full_iteration_seconds"] = time.perf_counter() - started
+    return report
