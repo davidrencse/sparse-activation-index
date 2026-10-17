@@ -269,3 +269,5 @@ class CorpusShape:
 
     def header(self) -> bytes:
         return _seal(
+            _CORPUS_HEADER.pack(
+                _CORPUS_MAGIC,
