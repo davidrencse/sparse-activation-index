@@ -271,3 +271,4 @@ class CorpusShape:
         return _seal(
             _CORPUS_HEADER.pack(
                 _CORPUS_MAGIC,
+                _VERSION,

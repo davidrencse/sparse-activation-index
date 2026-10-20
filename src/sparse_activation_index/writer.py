@@ -260,3 +260,5 @@ class IndexWriter:
 
     def _validate(self, sequence: ActivationSequence) -> None:
         offsets, features, scores = sequence.offsets, sequence.features, sequence.scores
+        if int(sequence.tokens.min()) < 0 or (
+            int(sequence.tokens.max()) >= self._spec.vocabulary_size

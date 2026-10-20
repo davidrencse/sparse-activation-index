@@ -133,3 +133,93 @@ def _prepare(config: BenchmarkConfig, trace: Trace, variant: LayoutVariant) -> d
         "exact": report.exact,
         "persistent_bytes": size,
         "bytes_per_event": size / report.events,
+        "build_seconds": build_seconds,
+        "build_events_per_second": report.events / build_seconds,
+        **compaction,
+    }
+    record.write_text(json.dumps(result), "utf-8")
+    return result
+
+
+def _measure(
+    config: BenchmarkConfig, variants: Sequence[LayoutVariant]
+) -> dict[str, list[dict[str, Array]]]:
+    snapshot = Snapshot.open(config.workspace / variants[0].name)
+    requests_path = config.workspace / "requests.npz"
+    np.savez(
+        requests_path,
+        allow_pickle=False,
+        **select_requests(snapshot.feature_counts, config.requests, config.seed),
+    )
+    del snapshot
+    results: dict[str, list[dict[str, Array]]] = {variant.name: [] for variant in variants}
+    generator = np.random.default_rng(config.seed)
+    for run in range(config.runs):
+        for row in generator.permutation(len(variants)):
+            name = variants[row].name
+            output = config.workspace / f"{name}.run{run}.npz"
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "sparse_activation_index.bench.worker",
+                    str(config.workspace / name),
+                    str(requests_path),
+                    str(output),
+                ],
+                check=True,
+            )
+            with np.load(output) as archive:
+                results[name].append({key: archive[key] for key in archive.files})
+    return results
+
+
+def _run_percentiles(runs: list[dict[str, Array]], metric: str, percentile: int) -> Array:
+    nanoseconds: Array = np.array([np.percentile(run[metric], percentile) for run in runs])
+    return nanoseconds / 1000
+
+
+def _paired_ratio(candidate: Array, baseline: Array, seed: int = 0) -> dict[str, float]:
+    logarithms = np.log(candidate / baseline)
+    generator = np.random.default_rng(seed)
+    draws = generator.choice(logarithms, (_BOOTSTRAP_DRAWS, len(logarithms))).mean(axis=1)
+    low, high = np.exp(np.percentile(draws, (2.5, 97.5)))
+    return {"ratio": float(np.exp(logarithms.mean())), "low": float(low), "high": float(high)}
+
+
+def _summarize(runs: list[dict[str, Array]], baseline: list[dict[str, Array]]) -> dict[str, Any]:
+    latency: dict[str, dict[str, Any]] = {}
+    for metric in (key for key in runs[0] if "/" in key):
+        latency[metric] = {
+            f"p{percentile}_us": float(np.median(_run_percentiles(runs, metric, percentile)))
+            for percentile in _PERCENTILES
+        }
+        latency[metric]["p95_vs_baseline"] = _paired_ratio(
+            _run_percentiles(runs, metric, 95), _run_percentiles(baseline, metric, 95)
+        )
+    return {
+        "open_seconds": float(np.median([run["open_seconds"] for run in runs])),
+        "peak_rss_bytes": int(np.median([run["peak_rss_bytes"] for run in runs])),
+        "latency": latency,
+    }
+
+
+def _decide(
+    variant: LayoutVariant,
+    storage: dict[str, dict[str, Any]],
+    runs: dict[str, list[dict[str, Array]]],
+    rule: DecisionRule,
+) -> dict[str, Any]:
+    saving = 1 - (
+        storage[variant.name]["persistent_bytes"] / storage[variant.baseline]["persistent_bytes"]
+    )
+    latency = _paired_ratio(
+        _run_percentiles(runs[variant.name], rule.metric, rule.percentile),
+        _run_percentiles(runs[variant.baseline], rule.metric, rule.percentile),
+    )
+    return {
+        "storage_saving": saving,
+        "latency_ratio": latency,
+        "passes": saving >= rule.minimum_storage_saving
+        and latency["high"] <= 1 + rule.maximum_latency_increase,
+    }
