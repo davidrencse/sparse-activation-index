@@ -272,3 +272,4 @@ class CorpusShape:
             _CORPUS_HEADER.pack(
                 _CORPUS_MAGIC,
                 _VERSION,
+                self.token_width,

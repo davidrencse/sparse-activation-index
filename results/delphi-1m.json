@@ -1,0 +1,54 @@
+{
+ "tokens": 999815,
+ "events": 15997040,
+ "index": {
+  "persistent_bytes": 100195056,
+  "score_dtype": "float32",
+  "isolated_postings": {
+   "p50_ms": 0.008249997335951775,
+   "p95_ms": 0.011749999976018447
+  },
+  "full_iteration_seconds": 0.30383940000319853
+ },
+ "delphi": [
+  {
+   "splits": 5,
+   "persistent_bytes": 170586200,
+   "score_dtype": "float16",
+   "save_seconds": 0.7566976999951294,
+   "isolated_postings": {
+    "p50_ms": 58.89365000621183,
+    "p95_ms": 69.38433000250372
+   },
+   "full_iteration_seconds": 1.5386543999920832,
+   "position_mismatches": 0,
+   "maximum_score_error": 0.0017290115356445312
+  },
+  {
+   "splits": 32,
+   "persistent_bytes": 400679552,
+   "score_dtype": "float16",
+   "save_seconds": 2.387809500010917,
+   "isolated_postings": {
+    "p50_ms": 14.476950003881939,
+    "p95_ms": 16.459264999139123
+   },
+   "full_iteration_seconds": 1.404810299995006,
+   "position_mismatches": 0,
+   "maximum_score_error": 0.0017290115356445312
+  },
+  {
+   "splits": 256,
+   "persistent_bytes": 2309600152,
+   "score_dtype": "float16",
+   "save_seconds": 14.412885900004767,
+   "isolated_postings": {
+    "p50_ms": 11.418449998018332,
+    "p95_ms": 13.15017499873648
+   },
+   "full_iteration_seconds": 4.945752100000391,
+   "position_mismatches": 0,
+   "maximum_score_error": 0.0017290115356445312
+  }
+ ]
+}
