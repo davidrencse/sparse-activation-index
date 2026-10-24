@@ -263,3 +263,5 @@ class IndexWriter:
         if int(sequence.tokens.min()) < 0 or (
             int(sequence.tokens.max()) >= self._spec.vocabulary_size
         ):
+            raise InvalidActivationError("token identifier is outside the vocabulary")
+        if len(scores) == 0:

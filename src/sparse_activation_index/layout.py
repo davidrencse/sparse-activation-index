@@ -273,3 +273,4 @@ class CorpusShape:
                 _CORPUS_MAGIC,
                 _VERSION,
                 self.token_width,
+                self.token_count,
