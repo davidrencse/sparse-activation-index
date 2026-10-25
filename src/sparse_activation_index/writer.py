@@ -265,3 +265,4 @@ class IndexWriter:
         ):
             raise InvalidActivationError("token identifier is outside the vocabulary")
         if len(scores) == 0:
+            return

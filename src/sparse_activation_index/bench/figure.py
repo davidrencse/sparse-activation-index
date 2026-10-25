@@ -46,3 +46,35 @@ def draw_tradeoff(summary_path: Path, target: Path) -> None:
         }
         storage.plot(columns, [layout["bytes_per_event"] for layout in layouts.values()], **style)
         latency.plot(
+            columns,
+            [layout["latency"][metric]["p95_us"] for layout in layouts.values()],
+            **style,
+        )
+    corpus = summary["corpus"]
+    figure.suptitle(
+        f"Index layouts at {corpus['tokens'] / 1e6:.1f}M tokens and "
+        f"{corpus['events'] / 1e6:.0f}M activation events",
+        x=0.01,
+        ha="left",
+        color=_TEXT,
+        fontsize=13,
+    )
+    storage.set_title("Persistent bytes per event", loc="left", color=_TEXT, fontsize=11)
+    latency.set_title(
+        f"Warm p95 latency in µs, top-10 with 65-token contexts, median of {summary['runs']} runs",
+        loc="left",
+        color=_TEXT,
+        fontsize=11,
+    )
+    for axes in (storage, latency):
+        axes.set_facecolor(_SURFACE)
+        axes.set_ylim(0, axes.get_ylim()[1] * 1.05)
+        axes.grid(axis="y", color=_GRID, linewidth=0.8)
+        axes.set_axisbelow(True)
+        axes.tick_params(colors=_MUTED, length=0)
+        axes.spines[:].set_visible(False)
+    latency.set_xticks(range(len(prefixes)), [_segment_label(prefix) for prefix in prefixes])
+    latency.set_xlabel("Tokens per segment", color=_TEXT)
+    storage.legend(frameon=False, labelcolor=_TEXT, loc="lower right", ncols=2)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(target)

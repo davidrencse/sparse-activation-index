@@ -1818,3 +1818,17 @@ wheels = [
 
 [[package]]
 name = "sparse-activation-index"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "numpy", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[package.optional-dependencies]
+baseline = [
+    { name = "eai-delphi", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { name = "eai-sparsify", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+bench = [
+    { name = "matplotlib", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { name = "psutil", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },

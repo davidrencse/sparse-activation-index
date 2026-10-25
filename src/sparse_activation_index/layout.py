@@ -274,3 +274,5 @@ class CorpusShape:
                 _VERSION,
                 self.token_width,
                 self.token_count,
+                self.sequence_count,
+                self.document_bytes,
