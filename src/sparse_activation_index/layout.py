@@ -277,3 +277,4 @@ class CorpusShape:
                 self.sequence_count,
                 self.document_bytes,
             )
+        )

@@ -1847,3 +1847,18 @@ dev = [
     { name = "mypy", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
     { name = "pytest", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
     { name = "ruff", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "eai-delphi", marker = "extra == 'baseline'", git = "https://github.com/EleutherAI/delphi?rev=021127b24f9c520f40f0545f3a3f20b00630f3e0" },
+    { name = "eai-sparsify", marker = "extra == 'baseline'", git = "https://github.com/EleutherAI/sparsify?rev=05050374d725147a9dca2970629725e2648b1a9d" },
+    { name = "huggingface-hub", marker = "extra == 'extract'", specifier = ">=0.26" },
+    { name = "matplotlib", marker = "extra == 'bench'", specifier = ">=3.9" },
+    { name = "numpy", specifier = ">=2.1" },
+    { name = "psutil", marker = "extra == 'bench'", specifier = ">=6" },
+    { name = "pyarrow", marker = "extra == 'extract'", specifier = ">=17" },
+    { name = "safetensors", marker = "extra == 'extract'", specifier = ">=0.4" },
+    { name = "torch", marker = "extra == 'extract'", specifier = ">=2.6", index = "https://download.pytorch.org/whl/cu126" },
+    { name = "transformers", marker = "extra == 'extract'", specifier = ">=4.48" },
+]

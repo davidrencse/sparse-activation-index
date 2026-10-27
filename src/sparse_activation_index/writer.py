@@ -267,3 +267,5 @@ class IndexWriter:
         if len(scores) == 0:
             return
         if scores.dtype != np.float32:
+            raise InvalidActivationError(f"scores must be float32, not {scores.dtype}")
+        if not (np.isfinite(scores).all() and (scores > 0).all()):
