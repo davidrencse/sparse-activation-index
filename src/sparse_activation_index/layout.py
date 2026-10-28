@@ -280,3 +280,4 @@ class CorpusShape:
         )
 
 
+class CorpusFile:
