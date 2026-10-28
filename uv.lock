@@ -1862,3 +1862,17 @@ requires-dist = [
     { name = "torch", marker = "extra == 'extract'", specifier = ">=2.6", index = "https://download.pytorch.org/whl/cu126" },
     { name = "transformers", marker = "extra == 'extract'", specifier = ">=4.48" },
 ]
+provides-extras = ["extract", "bench", "baseline"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "hypothesis", specifier = ">=6.112" },
+    { name = "mypy", specifier = ">=1.13" },
+    { name = "pytest", specifier = ">=8.3" },
+    { name = "ruff", specifier = ">=0.8" },
+]
+
+[[package]]
+name = "starlette"
+version = "0.50.0"
+source = { registry = "https://pypi.org/simple" }

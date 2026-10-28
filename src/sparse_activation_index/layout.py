@@ -278,3 +278,5 @@ class CorpusShape:
                 self.document_bytes,
             )
         )
+
+
