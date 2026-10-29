@@ -272,3 +272,4 @@ class IndexWriter:
             raise InvalidActivationError("scores must be finite and positive")
         if int(features.min()) < 0 or int(features.max()) >= self._spec.feature_count:
             raise InvalidActivationError("feature identifier is outside the dictionary")
+        if int(offsets[0]) < 0 or int(offsets[-1]) >= len(sequence.tokens):
