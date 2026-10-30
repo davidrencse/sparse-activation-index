@@ -282,3 +282,4 @@ class CorpusShape:
 
 class CorpusFile:
     def __init__(self, shape: CorpusShape, mapping: mmap.mmap, arrays: dict[str, Array]) -> None:
+        self.shape = shape
