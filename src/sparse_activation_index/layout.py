@@ -283,3 +283,5 @@ class CorpusShape:
 class CorpusFile:
     def __init__(self, shape: CorpusShape, mapping: mmap.mmap, arrays: dict[str, Array]) -> None:
         self.shape = shape
+        self.tokens = arrays["tokens"]
+        self.sequence_ends = arrays["sequence_ends"]

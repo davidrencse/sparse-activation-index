@@ -275,3 +275,4 @@ class IndexWriter:
         if int(offsets[0]) < 0 or int(offsets[-1]) >= len(sequence.tokens):
             raise InvalidActivationError("event offset is outside its sequence")
         if (np.diff(offsets.astype(np.int64)) < 0).any():
+            raise InvalidActivationError("event offsets must be sorted")
