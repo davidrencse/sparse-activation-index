@@ -276,3 +276,4 @@ class IndexWriter:
             raise InvalidActivationError("event offset is outside its sequence")
         if (np.diff(offsets.astype(np.int64)) < 0).any():
             raise InvalidActivationError("event offsets must be sorted")
+        identities = offsets.astype(np.int64) * self._spec.feature_count + features
