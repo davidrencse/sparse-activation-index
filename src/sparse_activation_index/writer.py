@@ -277,3 +277,5 @@ class IndexWriter:
         if (np.diff(offsets.astype(np.int64)) < 0).any():
             raise InvalidActivationError("event offsets must be sorted")
         identities = offsets.astype(np.int64) * self._spec.feature_count + features
+        if len(np.unique(identities)) != len(identities):
+            raise InvalidActivationError("duplicate feature and position pair")

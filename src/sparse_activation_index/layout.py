@@ -286,3 +286,4 @@ class CorpusFile:
         self.tokens = arrays["tokens"]
         self.sequence_ends = arrays["sequence_ends"]
         self.sequence_documents = arrays["sequence_documents"]
+        self.documents = arrays["documents"]
