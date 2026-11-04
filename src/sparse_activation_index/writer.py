@@ -279,3 +279,4 @@ class IndexWriter:
         identities = offsets.astype(np.int64) * self._spec.feature_count + features
         if len(np.unique(identities)) != len(identities):
             raise InvalidActivationError("duplicate feature and position pair")
+

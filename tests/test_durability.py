@@ -137,3 +137,49 @@ def test_second_writer_is_rejected(trace: Trace, tmp_path: Path) -> None:
         IndexWriter(tmp_path / "index", trace.spec),
     ):
         pass
+
+
+def test_incompatible_append_is_rejected(trace: Trace, tmp_path: Path) -> None:
+    build_index(tmp_path / "index", trace, LAYOUT)
+    other = IndexSpec.create(trace.spec.feature_count, trace.spec.vocabulary_size, model="other")
+    with pytest.raises(IncompatibleIndexError), IndexWriter(tmp_path / "index", other):
+        pass
+    with (
+        pytest.raises(IncompatibleIndexError),
+        IndexWriter(tmp_path / "index", trace.spec, LayoutPolicy(999)),
+    ):
+        pass
+
+
+@pytest.mark.parametrize("suffix", ["post", "corp"])
+def test_truncation_and_corruption_are_detected(trace: Trace, tmp_path: Path, suffix: str) -> None:
+    build_index(tmp_path / "index", trace, LAYOUT)
+    victim = next((tmp_path / "index" / "segments").glob(f"*.{suffix}"))
+    original = victim.read_bytes()
+
+    victim.write_bytes(original[:-1])
+    with pytest.raises(CorruptIndexError):
+        Snapshot.open(tmp_path / "index")
+
+    victim.write_bytes(original[:20] + bytes([original[20] ^ 1]) + original[21:])
+    with pytest.raises(CorruptIndexError):
+        Snapshot.open(tmp_path / "index")
+
+    victim.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    with pytest.raises(CorruptIndexError):
+        Snapshot.open(tmp_path / "index").verify_checksums()
+
+
+def test_corrupt_manifest_is_detected(trace: Trace, tmp_path: Path) -> None:
+    build_index(tmp_path / "index", trace, LAYOUT)
+    manifest = max((tmp_path / "index" / "snapshots").iterdir())
+    manifest.write_bytes(manifest.read_bytes().replace(b"token_count", b"token_c0unt", 1))
+    with pytest.raises(CorruptIndexError):
+        Snapshot.open(tmp_path / "index")
+
+
+@pytest.mark.parametrize(
+    ("offsets", "features", "scores"),
+    [
+        ([0, 0], [1, 1], [1.0, 2.0]),
+        ([0], [1], [float("nan")]),

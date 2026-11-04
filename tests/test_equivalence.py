@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import itertools
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from conftest import write_random_trace
+from sparse_activation_index import (
+    DirectoryKind,
+    FeatureQuery,
+    LayoutPolicy,
+    PositionKind,
+    Snapshot,
+    Trace,
+    build_index,
+    compact,
+)
+from sparse_activation_index.kernels import native_available
+from sparse_activation_index.verification import scan_feature, verify_against_trace
+
+KERNELS = [
+    False,
+    pytest.param(True, marks=pytest.mark.skipif(not native_available(), reason="not built")),
+]
+POLICIES = [
+    LayoutPolicy(tokens, directory, positions, peaks)
+    for tokens, directory, positions, peaks in itertools.product(
+        (40, 200, 1 << 17), DirectoryKind, PositionKind, (False, True)
+    )
+]
+
+
+def all_features(trace: Trace) -> np.ndarray:
+    return np.arange(trace.spec.feature_count)
+
+
+@pytest.mark.parametrize("native", KERNELS)
+@pytest.mark.parametrize("policy", POLICIES, ids=str)
+def test_every_layout_matches_the_trace(
+    trace: Trace, tmp_path: Path, policy: LayoutPolicy, native: bool
+) -> None:
+    build_index(tmp_path / "index", trace, policy)
+    report = verify_against_trace(
+        Snapshot.open(tmp_path / "index", native), trace, all_features(trace)
+    )
+    assert report.exact, report
+    assert report.events == int(np.sum(trace.scores > 0))
+
+
+@settings(max_examples=25, deadline=None)
+@given(
+    seed=st.integers(0, 2**32 - 1),
+    sequences=st.integers(1, 30),
+    feature_count=st.integers(4, 90),
+    segment_tokens=st.integers(12, 400),
+    directory=st.sampled_from(DirectoryKind),
+    peaks=st.booleans(),
+)
+def test_random_workloads_match_before_and_after_compaction(
+    seed: int,
+    sequences: int,
+    feature_count: int,
+    segment_tokens: int,
+    directory: DirectoryKind,
+    peaks: bool,
+) -> None:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
+        root = Path(name)
+        trace = write_random_trace(
+            root / "trace",
+            seed=seed,
+            sequences=sequences,
+            feature_count=feature_count,
+            maximum_length=12,
+        )
+        layout = LayoutPolicy(segment_tokens, directory, peaks=peaks)
+        build_index(root / "index", trace, layout)
+        features = all_features(trace)
+        assert verify_against_trace(Snapshot.open(root / "index"), trace, features).exact
+        compact(root / "index", LayoutPolicy(segment_tokens * 3, directory, peaks=not peaks))
+        assert verify_against_trace(Snapshot.open(root / "index"), trace, features).exact
+        del trace
+
+
+def test_wide_dictionaries_use_wide_keys(make_trace: Callable[..., Trace], tmp_path: Path) -> None:
+    trace = make_trace(feature_count=70_000, sequences=12)
+    build_index(tmp_path / "index", trace)
+    snapshot = Snapshot.open(tmp_path / "index")
+    assert snapshot.segments[0].postings.shape.key_dtype == np.dtype("<u4")
+    observed = np.unique(trace.features)[-20:]
+    assert verify_against_trace(snapshot, trace, observed).exact
+
+
+@pytest.mark.parametrize("native", KERNELS)
+def test_contexts_stay_inside_sequences(trace: Trace, tmp_path: Path, native: bool) -> None:
+    build_index(tmp_path / "index", trace, LayoutPolicy(120))
+    query = FeatureQuery(Snapshot.open(tmp_path / "index", native))
+    feature, radius = 0, 5
+    hits = query.top_k(feature, 50)
+    windows = query.contexts(feature, hits.positions, radius)
+    positions, scores = scan_feature(trace, feature)
+    activations = dict(zip(positions.tolist(), scores.tolist(), strict=True))

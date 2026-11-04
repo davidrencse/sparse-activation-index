@@ -287,3 +287,5 @@ class CorpusFile:
         self.sequence_ends = arrays["sequence_ends"]
         self.sequence_documents = arrays["sequence_documents"]
         self.documents = arrays["documents"]
+        self._mapping = mapping
+
