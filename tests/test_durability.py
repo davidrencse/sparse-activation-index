@@ -183,3 +183,49 @@ def test_corrupt_manifest_is_detected(trace: Trace, tmp_path: Path) -> None:
     [
         ([0, 0], [1, 1], [1.0, 2.0]),
         ([0], [1], [float("nan")]),
+        ([0], [1], [float("inf")]),
+        ([0], [1], [0.0]),
+        ([0], [10], [1.0]),
+        ([0], [-1], [1.0]),
+        ([2], [1], [1.0]),
+        ([1, 0], [1, 1], [1.0, 1.0]),
+    ],
+)
+def test_invalid_events_are_rejected(
+    tmp_path: Path, offsets: list[int], features: list[int], scores: list[float]
+) -> None:
+    sequence = ActivationSequence(
+        Document("a", "prose"),
+        np.array([1, 2]),
+        np.array(offsets),
+        np.array(features),
+        np.array(scores, dtype=np.float32),
+    )
+    with IndexWriter(tmp_path / "index", IndexSpec.create(10, 10)) as writer:
+        with pytest.raises(InvalidActivationError):
+            writer.append(sequence)
+        assert writer.commit().token_count == 0
+
+
+def test_trace_discards_uncommitted_rows(tmp_path: Path) -> None:
+    trace = write_random_trace(tmp_path / "trace")
+    document = Document("late", "prose")
+    batch = (
+        [document],
+        np.array([2]),
+        np.array([1, 2]),
+        np.array([[0, 1, 2, 3], [4, 5, 6, 7]]),
+        np.ones((2, trace.events_per_token), np.float32),
+    )
+    expected = trace.token_count
+    del trace
+    spec = Trace(tmp_path / "trace").spec
+    with TraceWriter(tmp_path / "trace", spec, 4) as writer:
+        writer.append(*batch)
+    assert Trace(tmp_path / "trace").token_count == expected
+    with TraceWriter(tmp_path / "trace", spec, 4) as writer:
+        assert writer.token_count == expected
+        writer.append(*batch)
+        writer.commit()
+    assert Trace(tmp_path / "trace").token_count == expected + 2
+    assert Trace(tmp_path / "trace").documents[-1] == document

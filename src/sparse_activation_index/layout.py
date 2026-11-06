@@ -289,3 +289,4 @@ class CorpusFile:
         self.documents = arrays["documents"]
         self._mapping = mapping
 
+    @classmethod

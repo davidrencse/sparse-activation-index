@@ -280,3 +280,5 @@ class IndexWriter:
         if len(np.unique(identities)) != len(identities):
             raise InvalidActivationError("duplicate feature and position pair")
 
+    def _flush(self) -> None:
+        if self._buffer.token_count == 0:

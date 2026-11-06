@@ -106,3 +106,27 @@ def test_contexts_stay_inside_sequences(trace: Trace, tmp_path: Path, native: bo
     windows = query.contexts(feature, hits.positions, radius)
     positions, scores = scan_feature(trace, feature)
     activations = dict(zip(positions.tolist(), scores.tolist(), strict=True))
+    starts = np.concatenate(([0], trace.sequence_ends[:-1]))
+    for row, center in enumerate(hits.positions):
+        sequence = int(np.searchsorted(trace.sequence_ends, center, side="right"))
+        for column in range(2 * radius + 1):
+            position = int(center) + column - radius
+            if starts[sequence] <= position < trace.sequence_ends[sequence]:
+                assert windows.tokens[row, column] == trace.tokens[position]
+                assert windows.overlay[row, column] == activations.get(position, 0)
+            else:
+                assert windows.tokens[row, column] == -1
+                assert windows.overlay[row, column] == 0
+
+
+def test_domain_statistics_use_all_eligible_tokens(trace: Trace, tmp_path: Path) -> None:
+    build_index(tmp_path / "index", trace, LayoutPolicy(150))
+    query = FeatureQuery(Snapshot.open(tmp_path / "index"))
+    domains = np.array([document.domain for document in trace.documents])
+    lengths = np.diff(trace.sequence_ends, prepend=0)
+    token_documents = np.repeat(trace.sequence_documents, lengths)
+    positions, _ = scan_feature(trace, 3)
+    for row in query.domain_statistics(3):
+        selected = domains[token_documents] == row.domain
+        assert row.tokens == int(selected.sum())
+        assert row.hits == int(selected[positions].sum())
