@@ -130,3 +130,27 @@ def test_domain_statistics_use_all_eligible_tokens(trace: Trace, tmp_path: Path)
         selected = domains[token_documents] == row.domain
         assert row.tokens == int(selected.sum())
         assert row.hits == int(selected[positions].sum())
+        hit_documents = np.unique(token_documents[positions])
+        assert row.hit_documents == int(np.sum(domains[hit_documents] == row.domain))
+        assert row.documents == int(np.sum(domains == row.domain))
+
+
+def test_document_sampling_returns_one_hit_per_document(trace: Trace, tmp_path: Path) -> None:
+    build_index(tmp_path / "index", trace, LayoutPolicy(150))
+    snapshot = Snapshot.open(tmp_path / "index")
+    query = FeatureQuery(snapshot)
+    hits = query.sample_documents(0, 8, seed=4)
+    documents = snapshot.sequence_documents[snapshot.sequences_at(hits.positions)]
+    assert len(np.unique(documents)) == len(hits) == 8
+    assert set(hits.positions) <= set(query.postings(0).positions)
+
+
+def test_uniform_sampling_is_unbiased_across_segments(trace: Trace, tmp_path: Path) -> None:
+    build_index(tmp_path / "index", trace, LayoutPolicy(100))
+    query = FeatureQuery(Snapshot.open(tmp_path / "index"))
+    population = query.postings(0).positions
+    draws, size = 3000, 10
+    observed = np.zeros(len(population))
+    for seed in range(draws):
+        observed[np.searchsorted(population, query.sample_uniform(0, size, seed).positions)] += 1
+    probability = size / len(population)

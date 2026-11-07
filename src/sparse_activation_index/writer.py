@@ -282,3 +282,4 @@ class IndexWriter:
 
     def _flush(self) -> None:
         if self._buffer.token_count == 0:
+            return

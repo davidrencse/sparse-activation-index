@@ -290,3 +290,4 @@ class CorpusFile:
         self._mapping = mapping
 
     @classmethod
+    def create(cls, path: Path, shape: CorpusShape) -> Self:
