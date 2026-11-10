@@ -283,3 +283,5 @@ class IndexWriter:
     def _flush(self) -> None:
         if self._buffer.token_count == 0:
             return
+        entry = self._buffer.write(self._directory.segments, self._manifest.layout)
+        self.bytes_written += entry.size

@@ -154,3 +154,26 @@ def test_uniform_sampling_is_unbiased_across_segments(trace: Trace, tmp_path: Pa
     for seed in range(draws):
         observed[np.searchsorted(population, query.sample_uniform(0, size, seed).positions)] += 1
     probability = size / len(population)
+    deviation = np.sqrt(draws * probability * (1 - probability))
+    assert np.abs(observed - draws * probability).max() < 5 * deviation
+
+
+@pytest.mark.parametrize("native", KERNELS)
+def test_empty_index_answers_queries(tmp_path: Path, trace: Trace, native: bool) -> None:
+    from sparse_activation_index import IndexWriter
+
+    with IndexWriter(tmp_path / "index", trace.spec):
+        pass
+    query = FeatureQuery(Snapshot.open(tmp_path / "index", native))
+    assert query.count(1) == 0
+    assert len(query.top_k(1, 10)) == len(query.sample_uniform(1, 5, 0)) == 0
+    assert query.contexts(1, np.empty(0, np.int64), 4).tokens.shape == (0, 9)
+
+
+def test_out_of_range_queries_are_rejected(trace: Trace, tmp_path: Path) -> None:
+    build_index(tmp_path / "index", trace)
+    query = FeatureQuery(Snapshot.open(tmp_path / "index"))
+    with pytest.raises(IndexError):
+        query.count(trace.spec.feature_count)
+    with pytest.raises(IndexError):
+        query.contexts(0, np.array([trace.token_count]), 3)
