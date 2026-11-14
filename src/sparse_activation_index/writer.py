@@ -286,3 +286,4 @@ class IndexWriter:
         entry = self._buffer.write(self._directory.segments, self._manifest.layout)
         self.bytes_written += entry.size
         self._pending.append(entry)
+        self._buffer = self._new_buffer()

@@ -294,3 +294,4 @@ class CorpusFile:
         return cls(shape, *_map_sections(path, shape.sections(), shape.header()))
 
     @classmethod
+    def open(cls, path: Path) -> Self:
