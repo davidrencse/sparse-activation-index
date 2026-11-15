@@ -60,3 +60,44 @@ flowchart TB
     subgraph IDX["Index, feature order"]
         B["Segment builder"]
         G[("Immutable segments")]
+        MF["Snapshot manifest"]
+        C["Compactor"]
+        B --> G --> MF
+        G <--> C
+        C --> MF
+    end
+
+    subgraph QRY["Query, CPU only"]
+        SN["Memory-mapped snapshot"]
+        K["C++20 kernel<br/>NumPy fallback"]
+        API["Top-k · sampling · contexts<br/>domain statistics"]
+        SN --> K --> API
+    end
+
+    V["Independent verifier"]
+
+    W --> T
+    P --> T
+    S --> Q
+    R --> B
+    MF --> SN
+    R --> V
+    G --> V
+```
+
+The trace separates expensive inference from cheap indexing, so every layout in an experiment replays the same events.
+
+| Component | Responsibility | Module |
+|---|---|---|
+| Extraction | Deterministic corpus stream, activation hook, SAE encoding | [`extraction/`](src/sparse_activation_index/extraction) |
+| Trace | Resumable token-order record of tokens, features and scores | [`trace.py`](src/sparse_activation_index/trace.py) |
+| Layout | Binary segment formats and size policy | [`layout.py`](src/sparse_activation_index/layout.py) |
+| Writer | Validation, segment construction, incremental commits | [`writer.py`](src/sparse_activation_index/writer.py) |
+| Manifest | Atomic snapshots, checksums, garbage collection | [`manifest.py`](src/sparse_activation_index/manifest.py) |
+| Compactor | Merges segments one source at a time and verifies before publishing | [`compaction.py`](src/sparse_activation_index/compaction.py) |
+| Kernel | Lookup, gather, bounded top-k, rank selection, context windows | [`kernel.cpp`](native/kernel.cpp) |
+| Query | Researcher-facing retrieval and sampling | [`query.py`](src/sparse_activation_index/query.py) |
+| Verifier | Compares the index with a brute-force scan of the trace | [`verification.py`](src/sparse_activation_index/verification.py) |
+| Benchmarks | Paired layout sweep and Delphi baseline | [`bench/`](src/sparse_activation_index/bench) |
+
+### Infrastructure

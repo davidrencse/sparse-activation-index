@@ -295,3 +295,4 @@ class CorpusFile:
 
     @classmethod
     def open(cls, path: Path) -> Self:
+        width, tokens, sequences, document_bytes = _read_header(path, _CORPUS_HEADER, _CORPUS_MAGIC)

@@ -287,3 +287,5 @@ class IndexWriter:
         self.bytes_written += entry.size
         self._pending.append(entry)
         self._buffer = self._new_buffer()
+
+    def _publish(self) -> None:
