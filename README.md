@@ -101,3 +101,44 @@ The trace separates expensive inference from cheap indexing, so every layout in 
 | Benchmarks | Paired layout sweep and Delphi baseline | [`bench/`](src/sparse_activation_index/bench) |
 
 ### Infrastructure
+
+The system runs on one machine with one writer and any number of readers. It needs no database or service.
+
+```mermaid
+flowchart LR
+    subgraph GPU["GPU stage, run once"]
+        X["sai extract"]
+    end
+    subgraph DISK["Local disk"]
+        T[("trace/")]
+        I[("index/<br/>CURRENT · snapshots/ · segments/")]
+    end
+    subgraph CPU["CPU stage, run on demand"]
+        B["sai build"]
+        C["sai compact"]
+        V["sai verify"]
+        R1["Reader process"]
+        R2["Reader process"]
+    end
+    X --> T --> B --> I
+    I <--> C
+    T --> V
+    I --> V
+    I -. "shared page cache" .-> R1
+    I -. "shared page cache" .-> R2
+```
+
+## Storage format
+
+An index is a sequence of immutable segments. Each covers a contiguous token range and never splits a text sequence.
+
+```mermaid
+flowchart LR
+    subgraph POST["Postings file"]
+        direction LR
+        H["Header<br/>+ CRC32"] --> K["Keys<br/>sparse only"] --> O["Offsets<br/>uint32"] --> PK["Peaks<br/>optional"] --> SC["Scores<br/>float32"] --> PO["Positions<br/>uint16 or uint32"]
+    end
+    subgraph CORP["Corpus file"]
+        direction LR
+        H2["Header<br/>+ CRC32"] --> TK["Tokens"] --> SE["Sequence<br/>ends"] --> SD["Sequence<br/>documents"] --> D["Document<br/>metadata"]
+    end

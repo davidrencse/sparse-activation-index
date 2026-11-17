@@ -289,3 +289,4 @@ class IndexWriter:
         self._buffer = self._new_buffer()
 
     def _publish(self) -> None:
+        manifest = self._manifest.advance((*self._manifest.segments, *self._pending))

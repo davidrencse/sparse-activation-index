@@ -296,3 +296,5 @@ class CorpusFile:
     @classmethod
     def open(cls, path: Path) -> Self:
         width, tokens, sequences, document_bytes = _read_header(path, _CORPUS_HEADER, _CORPUS_MAGIC)
+        if width not in (2, 4):
+            raise CorruptIndexError(f"{path}: invalid token width")
