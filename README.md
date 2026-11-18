@@ -142,3 +142,24 @@ flowchart LR
         direction LR
         H2["Header<br/>+ CRC32"] --> TK["Tokens"] --> SE["Sequence<br/>ends"] --> SD["Sequence<br/>documents"] --> D["Document<br/>metadata"]
     end
+```
+
+All sections are little-endian and 64-byte aligned.
+
+| Decision | Options | Trade-off |
+|---|---|---|
+| **Positions** | `compact`, `wide` | Local uint16 positions save 2 bytes per event, but only in segments of up to 65,536 tokens |
+| **Directory** | `dense`, `sparse`, `adaptive` | Dense gives O(1) lookup. Sparse omits inactive features and needs a binary search |
+| **Peaks** | on, off | A per-feature maximum lets top-k skip segments, for 4 bytes per directory entry |
+
+**Break-even.** For a dictionary of $F \le 65{,}536$ features with $U$ active in a segment, and no peaks:
+
+$$\text{dense} = 4(F+1) \qquad \text{sparse} = 6U + 4 \qquad \text{sparse is smaller when } U < \tfrac{2}{3}F$$
+
+The adaptive policy applies this rule to each segment. Small segments activate fewer distinct features, so that is where sparse directories help.
+
+## Query engine
+
+```mermaid
+flowchart LR
+    F["Feature ID"] --> L["Locate the slice<br/>in each segment"]
