@@ -163,3 +163,23 @@ The adaptive policy applies this rule to each segment. Small segments activate f
 ```mermaid
 flowchart LR
     F["Feature ID"] --> L["Locate the slice<br/>in each segment"]
+    L --> A["Top-k<br/>bounded heap + peak pruning"]
+    L --> B["Uniform sample<br/>global rank selection"]
+    L --> C["Middle band<br/>full ranking"]
+    L --> E["Document-balanced<br/>one hit per document"]
+    A --> W["Context windows<br/>tokens + activation overlay"]
+    B --> W
+    C --> W
+    E --> W
+```
+
+- **Top-k** orders by score descending, then position ascending, so results are identical under every layout. Peak pruning follows the upper-bound idea behind WAND [[9]](#ref-9).
+- **Uniform sampling** draws global ranks across all segments. Drawing equally from each segment would over-represent small posting lists.
+- **Middle-band sampling** draws from the middle half of ranked scores, showing typical rather than extreme activations.
+- **Document-balanced sampling** stops one repetitive document from dominating a feature's examples.
+- **Contexts** are clipped to the sequence the model saw, with the feature's activation overlaid on each token.
+
+## Durability
+
+Publishing follows a write, sync, rename protocol. A reader sees the old snapshot or the new one, never a mixture.
+

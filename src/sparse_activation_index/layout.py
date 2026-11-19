@@ -299,3 +299,4 @@ class CorpusFile:
         if width not in (2, 4):
             raise CorruptIndexError(f"{path}: invalid token width")
         shape = CorpusShape(tokens, sequences, document_bytes, width)
+        opened = cls(shape, *_map_sections(path, shape.sections(), None))

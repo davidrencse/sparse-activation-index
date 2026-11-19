@@ -292,3 +292,4 @@ class IndexWriter:
         manifest = self._manifest.advance((*self._manifest.segments, *self._pending))
         self.bytes_written += self._directory.publish(manifest)
         self._manifest = manifest
+        self._pending = []
