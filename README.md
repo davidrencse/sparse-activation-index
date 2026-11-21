@@ -183,3 +183,24 @@ flowchart LR
 
 Publishing follows a write, sync, rename protocol. A reader sees the old snapshot or the new one, never a mixture.
 
+```mermaid
+sequenceDiagram
+    participant W as Writer
+    participant S as segments/
+    participant M as snapshots/
+    participant C as CURRENT
+    participant R as Reader
+
+    W->>S: Write temporary files, fsync, rename
+    W->>M: Write manifest, fsync, rename
+    W->>C: Replace pointer atomically
+    Note over W,C: Commit point
+    R->>C: Read pointer
+    R->>M: Load manifest, check CRC32
+    R->>S: Map segments read-only
+    W->>S: Collect unreferenced files
+```
+
+- Immutable segments with background merging follow the log-structured merge tradition [[10]](#ref-10).
+- A lock file admits one writer. Appends from a different model, SAE or corpus are rejected.
+- A crash leaves only unreferenced files, which the next writer removes.

@@ -293,3 +293,5 @@ class IndexWriter:
         self.bytes_written += self._directory.publish(manifest)
         self._manifest = manifest
         self._pending = []
+
+
