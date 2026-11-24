@@ -301,3 +301,5 @@ class CorpusFile:
         shape = CorpusShape(tokens, sequences, document_bytes, width)
         opened = cls(shape, *_map_sections(path, shape.sections(), None))
         if sequences == 0 or opened.sequence_ends[-1] != tokens:
+            raise CorruptIndexError(f"{path}: sequence table does not cover all tokens")
+        return opened

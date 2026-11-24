@@ -295,3 +295,4 @@ class IndexWriter:
         self._pending = []
 
 
+def build_index(

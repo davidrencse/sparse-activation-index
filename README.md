@@ -204,3 +204,24 @@ sequenceDiagram
 - Immutable segments with background merging follow the log-structured merge tradition [[10]](#ref-10).
 - A lock file admits one writer. Appends from a different model, SAE or corpus are rejected.
 - A crash leaves only unreferenced files, which the next writer removes.
+- Fault-injection tests kill the process at 13 different points during both append and compaction, then require the surviving snapshot to match the source data exactly.
+
+## Results
+
+**Setup.** Pythia-70M [[5]](#ref-5), layer 2 MLP output, EleutherAI's 32,768-feature top-16 SAE. The corpus is 999,815 tokens from 862 Wikipedia and permissively licensed Python documents, giving 15,997,040 events. Hardware is a Ryzen 5 5600 with 16 GB RAM on Windows 11. The sweep uses 10 process runs with layout order randomized in each, 200 requests per traffic class, a warm cache, and 95% bootstrap intervals over paired runs.
+
+### Layout trade-off
+
+![Bytes per event and p95 latency for each layout and segment size](results/tradeoff-1m.png)
+
+| Segment | Layout | Bytes/event | Storage saved | p95 change [95% interval] | Passes |
+|---:|---|---:|---:|---:|:---:|
+| 4K | compact, dense | 8.20 | 19.6% | +5% [−19%, +28%] | No |
+| 4K | compact, adaptive | 7.27 | 28.7% | +25% [+1%, +44%] | No |
+| 16K | compact, dense | 6.64 | 23.1% | +3% [0%, +8%] | **Yes** |
+| 16K | compact, adaptive | 6.64 | 23.2% | +4% [0%, +7%] | **Yes** |
+| 64K | **compact, dense** | **6.26** | **24.2%** | +1% [−11%, +13%] | **Yes** |
+| 64K | compact, adaptive | 6.26 | 24.2% | +6% [−11%, +26%] | No |
+| 64K | compact, adaptive, peaks | 6.39 | 22.6% | −7% [−17%, +1%] | **Yes** |
+| 256K | adaptive | 8.16 | 0.0% | −1% [−7%, +4%] | No |
+
