@@ -225,3 +225,8 @@ sequenceDiagram
 | 64K | compact, adaptive, peaks | 6.39 | 22.6% | −7% [−17%, +1%] | **Yes** |
 | 256K | adaptive | 8.16 | 0.0% | −1% [−7%, +4%] | No |
 
+Selected layouts are shown. The full sweep of 16 is in [`layouts-1m.json`](results/layouts-1m.json).
+
+**Findings**
+
+1. **Fill the uint16 range.** 64K-token segments are the smallest layout measured. Beyond them, positions need 32 bits and the saving disappears.

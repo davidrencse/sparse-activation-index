@@ -296,3 +296,4 @@ class IndexWriter:
 
 
 def build_index(
+    root: Path,
