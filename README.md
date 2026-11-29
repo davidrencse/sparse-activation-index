@@ -230,3 +230,8 @@ Selected layouts are shown. The full sweep of 16 is in [`layouts-1m.json`](resul
 **Findings**
 
 1. **Fill the uint16 range.** 64K-token segments are the smallest layout measured. Beyond them, positions need 32 bits and the saving disappears.
+2. **Sparse directories are a small-segment tool.** They save the most at 4K, where they also cost the most latency. At 64K the adaptive policy ends up at the same size as dense.
+3. **Noise matters.** The 64K adaptive layout is effectively the same as the dense one, yet it misses the rule because its interval is wide. That row shows timing variance, not a real slowdown.
+
+### Latency by operation
+

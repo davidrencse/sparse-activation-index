@@ -304,3 +304,4 @@ class CorpusFile:
             raise CorruptIndexError(f"{path}: sequence table does not cover all tokens")
         return opened
 
+    def flush(self) -> None:
