@@ -305,3 +305,4 @@ class CorpusFile:
         return opened
 
     def flush(self) -> None:
+        self._mapping.flush()

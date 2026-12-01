@@ -299,3 +299,4 @@ def build_index(
     root: Path,
     source: ActivationSource,
     layout: LayoutPolicy | None = None,
+    commit_segments: int = 1,

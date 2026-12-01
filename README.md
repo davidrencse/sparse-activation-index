@@ -235,3 +235,8 @@ Selected layouts are shown. The full sweep of 16 is in [`layouts-1m.json`](resul
 
 ### Latency by operation
 
+64K compact dense layout, features drawn uniformly from active features.
+
+| Operation | p50 (µs) | p95 (µs) |
+|---|---:|---:|
+| Count | 3.1 | 3.3 |
