@@ -300,3 +300,5 @@ def build_index(
     source: ActivationSource,
     layout: LayoutPolicy | None = None,
     commit_segments: int = 1,
+) -> Manifest:
+    with IndexWriter(root, source.spec, layout, commit_segments) as writer:

@@ -240,3 +240,8 @@ Selected layouts are shown. The full sweep of 16 is in [`layouts-1m.json`](resul
 | Operation | p50 (µs) | p95 (µs) |
 |---|---:|---:|
 | Count | 3.1 | 3.3 |
+| Top-10 | 7.1 | 10.2 |
+| Top-10 with 65-token contexts | 41.7 | 51.6 |
+| Uniform sample of 32 | 45.0 | 50.5 |
+| Middle-band sample of 32 | 60.1 | 116.2 |
+| Domain statistics | 28.8 | 57.2 |
