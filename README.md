@@ -245,3 +245,8 @@ Selected layouts are shown. The full sweep of 16 is in [`layouts-1m.json`](resul
 | Uniform sample of 32 | 45.0 | 50.5 |
 | Middle-band sample of 32 | 60.1 | 116.2 |
 | Domain statistics | 28.8 | 57.2 |
+
+Operations that read a whole posting list grow with its length. When features are drawn in proportion to their hits, middle-band p95 reaches 10.2 ms.
+
+### Compared with Delphi
+
