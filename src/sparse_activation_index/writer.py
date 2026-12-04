@@ -303,3 +303,4 @@ def build_index(
 ) -> Manifest:
     with IndexWriter(root, source.spec, layout, commit_segments) as writer:
         writer.extend(source.sequences(writer.manifest.sequence_count))
+    return writer.manifest

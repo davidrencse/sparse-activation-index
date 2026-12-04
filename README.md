@@ -250,3 +250,8 @@ Operations that read a whole posting list grow with its length. When features ar
 
 ### Compared with Delphi
 
+[Delphi](https://github.com/EleutherAI/delphi) [[4]](#ref-4) is EleutherAI's pipeline for automated feature interpretation. This baseline calls its own `save_splits` and `TensorBuffer` code, at a pinned commit, on the same events.
+
+| System | Size | Score type | One feature, p50 | All features |
+|---|---:|:---:|---:|---:|
+| **This index** | **100 MB** | float32 | **0.008 ms** | **0.30 s** |
