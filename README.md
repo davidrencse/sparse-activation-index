@@ -255,3 +255,9 @@ Operations that read a whole posting list grow with its length. When features ar
 | System | Size | Score type | One feature, p50 | All features |
 |---|---:|:---:|---:|---:|
 | **This index** | **100 MB** | float32 | **0.008 ms** | **0.30 s** |
+| Delphi, 5 splits | 171 MB | float16 | 58.9 ms | 1.54 s |
+| Delphi, 32 splits | 401 MB | float16 | 14.5 ms | 1.40 s |
+| Delphi, 256 splits | 2,310 MB | float16 | 11.4 ms | 4.95 s |
+
+Token positions matched on all 20 features tested. **Read the single-feature column with care:** this index stays open between queries, while Delphi's loader reopens a file for each one. Delphi is designed for iterating over whole splits, so the last column is the fairer comparison. Its size grows with the split count because each split stores a copy of the tokens.
+

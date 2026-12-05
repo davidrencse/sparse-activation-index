@@ -2228,3 +2228,18 @@ wheels = [
 ]
 
 [[package]]
+name = "xformers"
+version = "0.0.36"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mslk", marker = "sys_platform == 'linux'" },
+    { name = "numpy", marker = "sys_platform == 'linux'" },
+    { name = "torch", marker = "sys_platform == 'linux'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/51/7d/2f0ced76ca33b5151dc77aa1401e04081eee46e527b918593a37aa180dd1/xformers-0.0.36.tar.gz", hash = "sha256:4cfed78167695c6be911677aee5a030aafc7b8fd15449befbe4b3c816f96ef5f", size = 156398, upload-time = "2026-11-13T15:46:11.761Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6f/b2/d65c06a3e8f656ea9145b990233cd445a3ed885651627a4b1272f408adce/xformers-0.0.36-py3-none-any.whl", hash = "sha256:c4adbb9a184574b1a449bf118fb773096cdd984191335ae3ac889c7fa4a21a9c", size = 118109, upload-time = "2026-11-13T15:46:10.194Z" },
+]
+
+[[package]]
+name = "xxhash"
