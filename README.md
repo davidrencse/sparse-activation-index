@@ -261,3 +261,8 @@ Operations that read a whole posting list grow with its length. When features ar
 
 Token positions matched on all 20 features tested. **Read the single-feature column with care:** this index stays open between queries, while Delphi's loader reopens a file for each one. Delphi is designed for iterating over whole splits, so the last column is the fairer comparison. Its size grows with the split count because each split stores a copy of the tokens.
 
+### Case study: feature 19,482
+
+A 20,000-token pilot found this feature firing six times, always on the letter "D". At 1M tokens it fires 883 times in 282 documents.
+
+| Domain | Hits | Rate per 1,000 tokens | Documents with a hit |
