@@ -266,3 +266,8 @@ Token positions matched on all 20 features tested. **Read the single-feature col
 A 20,000-token pilot found this feature firing six times, always on the letter "D". At 1M tokens it fires 883 times in 282 documents.
 
 | Domain | Hits | Rate per 1,000 tokens | Documents with a hit |
+|---|---:|---:|---:|
+| Wikipedia | 492 | 0.98 | 180 of 362 |
+| Python | 391 | 0.78 | 102 of 500 |
+
+Most retrieved examples support the hypothesis, such as `RR[D]_DIR`, `n[D] systems` and `[ D]arius`. Document-balanced sampling also surfaced a counterexample, `dj[ang]osecure`, so the feature is not purely a "D" detector. This is correlational evidence and makes no causal claim.
