@@ -271,3 +271,8 @@ A 20,000-token pilot found this feature firing six times, always on the letter "
 | Python | 391 | 0.78 | 102 of 500 |
 
 Most retrieved examples support the hypothesis, such as `RR[D]_DIR`, `n[D] systems` and `[ D]arius`. Document-balanced sampling also surfaced a counterexample, `dj[ang]osecure`, so the feature is not purely a "D" detector. This is correlational evidence and makes no causal claim.
+
+### Extraction check
+
+On 16,001 tokens, the encoder selects the same features as EleutherAI's [Sparsify](https://github.com/EleutherAI/sparsify) for every token, with a maximum score difference of 0.0.
+
