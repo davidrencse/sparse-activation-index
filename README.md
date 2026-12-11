@@ -276,3 +276,8 @@ Most retrieved examples support the hypothesis, such as `RR[D]_DIR`, `n[D] syste
 
 On 16,001 tokens, the encoder selects the same features as EleutherAI's [Sparsify](https://github.com/EleutherAI/sparsify) for every token, with a maximum score difference of 0.0.
 
+## Quick start
+
+Requires [uv](https://docs.astral.sh/uv/) and a C++20 compiler.
+
+```bash
