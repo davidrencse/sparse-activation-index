@@ -281,3 +281,8 @@ On 16,001 tokens, the encoder selects the same features as EleutherAI's [Sparsif
 Requires [uv](https://docs.astral.sh/uv/) and a C++20 compiler.
 
 ```bash
+git clone https://github.com/davidrencse/sparse-activation-index
+cd sparse-activation-index
+uv sync
+uv run pytest
+```
