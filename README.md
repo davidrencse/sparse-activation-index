@@ -286,3 +286,18 @@ cd sparse-activation-index
 uv sync
 uv run pytest
 ```
+
+On Windows with MinGW, set `CMAKE_GENERATOR="MinGW Makefiles"` before `uv sync`.
+
+```python
+from pathlib import Path
+
+import numpy as np
+
+from sparse_activation_index import (
+    ActivationSequence,
+    Document,
+    FeatureQuery,
+    IndexSpec,
+    IndexWriter,
+    Snapshot,
