@@ -316,3 +316,17 @@ with IndexWriter(root, spec) as writer:
             scores=np.array([0.4, 1.7, 0.9], dtype=np.float32),
         )
     )
+
+query = FeatureQuery(Snapshot.open(root))
+hits = query.top_k(19_482, k=10)
+windows = query.contexts(19_482, hits.positions, radius=2)
+```
+
+## Reproduce
+
+The full pipeline downloads PyTorch, the model, the SAE and about 1.1 GB of datasets. Every model and dataset is pinned to a revision.
+
+```bash
+uv sync --all-extras
+
+uv run sai parity
