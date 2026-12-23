@@ -301,3 +301,18 @@ from sparse_activation_index import (
     IndexSpec,
     IndexWriter,
     Snapshot,
+)
+
+root = Path("index")
+spec = IndexSpec.create(feature_count=32_768, vocabulary_size=50_304, model="demo")
+
+with IndexWriter(root, spec) as writer:
+    writer.append(
+        ActivationSequence(
+            document=Document("doc-0", "wikipedia", "cc-by-sa-3.0"),
+            tokens=np.array([510, 14292, 12467]),
+            offsets=np.array([0, 1, 2]),
+            features=np.array([7, 19_482, 19_482]),
+            scores=np.array([0.4, 1.7, 0.9], dtype=np.float32),
+        )
+    )
