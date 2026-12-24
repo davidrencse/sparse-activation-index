@@ -330,3 +330,18 @@ The full pipeline downloads PyTorch, the model, the SAE and about 1.1 GB of data
 uv sync --all-extras
 
 uv run sai parity
+uv run sai extract data/trace --tokens 1000000
+uv run sai build data/trace data/index
+uv run sai verify data/trace data/index
+uv run sai query data/index 19482
+
+uv run sai bench data/trace data/bench results/layouts-1m.json --tokens 1000000 --requests 200
+uv run sai bench-delphi data/trace data/bench/65536-compact-adaptive data/delphi results/delphi-1m.json
+uv run sai figure results/layouts-1m.json results/tradeoff-1m.png
+```
+
+`extract` and `build` are incremental. Run either again with a larger `--tokens` value and it continues from the last commit.
+
+| Command | Purpose |
+|---|---|
+| `sai extract` | Run the model and SAE, and write a trace |
