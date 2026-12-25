@@ -345,3 +345,18 @@ uv run sai figure results/layouts-1m.json results/tradeoff-1m.png
 | Command | Purpose |
 |---|---|
 | `sai extract` | Run the model and SAE, and write a trace |
+| `sai parity` | Compare the encoder with Sparsify |
+| `sai build` | Build or extend an index from a trace |
+| `sai compact` | Merge segments or change layout |
+| `sai inspect` | Show layout, size and counts |
+| `sai verify` | Check every event against the trace |
+| `sai query` | Retrieve examples and statistics for a feature |
+| `sai bench`, `sai bench-delphi`, `sai figure` | Run experiments and draw results |
+
+### Quality gates
+
+- Every combination of directory, position and peak option is compared with a brute-force oracle, on both the native and NumPy kernels.
+- Property-based tests generate random workloads and check them before and after compaction.
+- Corruption, truncation, concurrent writers, incompatible appends and invalid events each have tests.
+- Strict `mypy`, `ruff` and the test suite run in CI on Linux and Windows.
+
