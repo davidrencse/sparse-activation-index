@@ -374,3 +374,18 @@ uv run sai figure results/layouts-1m.json results/tradeoff-1m.png
 - [x] Incremental index with crash recovery and compaction
 - [x] Encoder check against Sparsify
 - [x] Layout sweep and Delphi baseline at 1M tokens
+- [ ] Layout sweep at 10M tokens
+- [ ] Controlled cold-cache measurements
+- [ ] Delta and bit-packed positions
+- [ ] Replication on a second SAE, such as Gemma Scope [[7]](#ref-7)
+- [ ] Sampling bias study across top-only, uniform and document-balanced views
+
+## References
+
+BibTeX entries are in [`docs/references.bib`](docs/references.bib).
+
+**Interpretability**
+
+1. <a id="ref-1"></a>H. Cunningham, A. Ewart, L. Riggs, R. Huben, L. Sharkey. [Sparse Autoencoders Find Highly Interpretable Features in Language Models](https://arxiv.org/abs/2309.08600). 2023.
+2. <a id="ref-2"></a>L. Gao et al. [Scaling and evaluating sparse autoencoders](https://arxiv.org/abs/2406.04093). 2024.
+3. <a id="ref-3"></a>Anthropic. [The engineering challenges of scaling interpretability](https://www.anthropic.com/research/engineering-challenges-interpretability).
