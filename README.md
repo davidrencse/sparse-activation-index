@@ -360,3 +360,17 @@ uv run sai figure results/layouts-1m.json results/tradeoff-1m.png
 - Corruption, truncation, concurrent writers, incompatible appends and invalid events each have tests.
 - Strict `mypy`, `ruff` and the test suite run in CI on Linux and Windows.
 
+## Limitations
+
+- **One setup.** Results cover one small model, one SAE, one layer and one machine. They may not transfer to other dictionary widths.
+- **Warm cache only.** Cold-storage latency has not been measured.
+- **Published results stop at 1M tokens.** A 10M-token sweep is in progress.
+- **Comparison scope.** Delphi was tested on 20 features and only on loading postings, not on its interpretation pipeline.
+- **Local disk, single writer.** There is no distributed mode, and network filesystems are untested.
+- **Scores dominate.** Exact float32 scores take 4 of the 6.26 bytes per event, which limits what position compression alone can save.
+
+## Roadmap
+
+- [x] Incremental index with crash recovery and compaction
+- [x] Encoder check against Sparsify
+- [x] Layout sweep and Delphi baseline at 1M tokens
