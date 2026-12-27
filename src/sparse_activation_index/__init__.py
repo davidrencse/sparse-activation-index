@@ -8,7 +8,7 @@ from .errors import (
 )
 from .layout import DirectoryKind, LayoutPolicy, PositionKind
 from .manifest import Manifest
-from .query import ContextWindows, DomainStatistics, FeatureQuery, Hits
+from .query import ContextWindows, DomainStatistics, FeatureQuery, Hits, TokenStatistics
 from .reader import Snapshot
 from .records import ActivationSequence, Document, IndexSpec
 from .trace import Trace, TraceWriter
@@ -34,6 +34,7 @@ __all__ = [
     "Manifest",
     "PositionKind",
     "Snapshot",
+    "TokenStatistics",
     "Trace",
     "TraceWriter",
     "build_index",

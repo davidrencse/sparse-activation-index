@@ -135,6 +135,20 @@ def test_domain_statistics_use_all_eligible_tokens(trace: Trace, tmp_path: Path)
         assert row.documents == int(np.sum(domains == row.domain))
 
 
+def test_token_statistics_match_the_trace(trace: Trace, tmp_path: Path) -> None:
+    build_index(tmp_path / "index", trace, LayoutPolicy(150))
+    query = FeatureQuery(Snapshot.open(tmp_path / "index"))
+    positions, _ = scan_feature(trace, 0)
+    rows = query.token_statistics(0, trace.spec.vocabulary_size)
+    assert sum(row.hits for row in rows) == len(positions)
+    assert [row.hits for row in rows] == sorted((row.hits for row in rows), reverse=True)
+    for row in rows:
+        assert row.hits == int(np.sum(trace.tokens[positions] == row.token))
+        assert row.occurrences == int(np.sum(trace.tokens == row.token))
+        assert row.share_of_hits == row.hits / len(positions)
+    assert query.token_statistics(0, 3) == rows[:3]
+
+
 def test_document_sampling_returns_one_hit_per_document(trace: Trace, tmp_path: Path) -> None:
     build_index(tmp_path / "index", trace, LayoutPolicy(150))
     snapshot = Snapshot.open(tmp_path / "index")

@@ -110,6 +110,14 @@ def _query(arguments: argparse.Namespace) -> dict[str, Any]:
         "events": count,
         "frequency": count / max(snapshot.manifest.token_count, 1),
         "domains": [{**asdict(row), "rate": row.rate} for row in query.domain_statistics(feature)],
+        "tokens": [
+            {
+                **asdict(row),
+                "text": tokenizer.decode([row.token]),
+                "firing_rate": row.firing_rate,
+            }
+            for row in query.token_statistics(feature, size)
+        ],
         "strongest": render(query.top_k(feature, size)),
         "middle": render(query.sample_middle(feature, size, seed)),
         "document_balanced": render(query.sample_documents(feature, size, seed)),

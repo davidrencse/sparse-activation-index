@@ -43,6 +43,18 @@ class DomainStatistics:
         return self.hits / self.tokens if self.tokens else 0.0
 
 
+@dataclass(frozen=True, slots=True)
+class TokenStatistics:
+    token: int
+    hits: int
+    occurrences: int
+    share_of_hits: float
+
+    @property
+    def firing_rate(self) -> float:
+        return self.hits / self.occurrences
+
+
 class FeatureQuery:
     def __init__(self, snapshot: Snapshot) -> None:
         self._snapshot = snapshot
@@ -127,6 +139,23 @@ class FeatureQuery:
                 int(table.document_counts[code]),
             )
             for code, name in enumerate(table.names)
+        ]
+
+    def token_statistics(self, feature: int, limit: int) -> list[TokenStatistics]:
+        if limit < 0:
+            raise ValueError("limit must not be negative")
+        hit_tokens = self._snapshot.tokens_at(self.postings(feature).positions)
+        tokens, hits = np.unique(hit_tokens, return_counts=True)
+        occurrences = self._snapshot.token_counts[tokens]
+        order = np.lexsort((tokens, -hits))[:limit]
+        return [
+            TokenStatistics(
+                int(tokens[row]),
+                int(hits[row]),
+                int(occurrences[row]),
+                float(hits[row] / len(hit_tokens)),
+            )
+            for row in order
         ]
 
     def _feature(self, feature: int) -> int:

@@ -9,9 +9,9 @@
 
 | Lossless | Compact | Fast | Durable |
 |:---:|:---:|:---:|:---:|
-| 0 mismatches across 16.0M events | 6.26 bytes per event, 24.2% below uint32 | 42 µs median top-10 with context | Tested by killing the process mid-write |
+| 0 mismatches across 160M events | 6.38 bytes per event, 22.7% below uint32 | 49 µs median top-10 with context | Tested by killing the process mid-write |
 
-<sub>Measured at 1M tokens with a warm cache. See [Results](#results) for method and [Limitations](#limitations) for scope.</sub>
+<sub>Measured at 10M tokens with a warm cache, using 64K-token segments with peaks. See [Results](#results) for method and [Limitations](#limitations) for scope.</sub>
 
 ## Contents
 
@@ -208,9 +208,42 @@ sequenceDiagram
 
 ## Results
 
-**Setup.** Pythia-70M [[5]](#ref-5), layer 2 MLP output, EleutherAI's 32,768-feature top-16 SAE. The corpus is 999,815 tokens from 862 Wikipedia and permissively licensed Python documents, giving 15,997,040 events. Hardware is a Ryzen 5 5600 with 16 GB RAM on Windows 11. The sweep uses 10 process runs with layout order randomized in each, 200 requests per traffic class, a warm cache, and 95% bootstrap intervals over paired runs.
+**Setup.** Pythia-70M [[5]](#ref-5), layer 2 MLP output, EleutherAI's 32,768-feature top-16 SAE, on Wikipedia and permissively licensed Python code. Hardware is a Ryzen 5 5600 with 16 GB RAM on Windows 11. Layout order is randomized in every run, the cache is warm, and intervals are 95% bootstrap intervals over paired runs.
 
-### Layout trade-off
+| Sweep | Tokens | Events | Documents | Process runs | Requests per traffic class |
+|---|---:|---:|---:|---:|---:|
+| 1M | 999,815 | 15,997,040 | 862 | 10 | 200 |
+| 10M | 9,999,835 | 159,997,360 | 9,133 | 6 | 150 |
+
+All 16 layouts matched the source data exactly at both scales.
+
+### Layout trade-off at 10M tokens
+
+![Bytes per event and p95 latency for each layout at 10M tokens](results/tradeoff-10m.png)
+
+| Segment | Layout | Bytes/event | Storage saved | p95 (µs) | p95 change [95% interval] | Passes |
+|---:|---|---:|---:|---:|---:|:---:|
+| 4K | compact, dense | 8.20 | 19.6% | 243.8 | −11% [−21%, −4%] | **Yes** |
+| 4K | compact, adaptive | 7.27 | 28.7% | 522.4 | +91% [+67%, +107%] | No |
+| 16K | compact, dense | 6.64 | 23.2% | 140.0 | +12% [−2%, +27%] | No |
+| 16K | compact, adaptive | 6.64 | 23.2% | 152.4 | +27% [+9%, +44%] | No |
+| 64K | compact, dense | 6.26 | 24.2% | 80.1 | +5% [−7%, +19%] | **Yes** |
+| 64K | compact, adaptive | 6.26 | 24.2% | 71.0 | −4% [−9%, +2%] | **Yes** |
+| 64K | **compact, adaptive, peaks** | **6.38** | **22.7%** | **54.3** | **−26% [−31%, −22%]** | **Yes** |
+| 256K | adaptive, peaks | 8.19 | −0.3% | 54.6 | −15% [−22%, −7%] | No |
+
+Each change is relative to uint32 positions with a dense directory at the same segment size, so passing does not make a layout fast overall. Selected layouts are shown; the full sweep is in [`layouts-10m.json`](results/layouts-10m.json).
+
+**Recommendation: 64K-token segments, compact positions, adaptive directory, peaks on** (`--peaks`).
+
+1. **Fill the uint16 range.** 64K-token segments are the smallest layout at both scales. Beyond them, positions need 32 bits and the saving disappears.
+2. **Peaks pay off at scale.** They add 2% to storage and make p95 faster than the uint32 baseline in all six runs. When features are drawn in proportion to their hits, top-10 p95 falls from 1,706 µs to 126 µs.
+3. **Fan-out is the main cost of small segments.** At 4K tokens the index has 2,509 segments, and sparse directories nearly double p95 because each segment needs a binary search. Opening the index takes seconds rather than milliseconds.
+4. **Conclusions shift with scale.** The 16K layouts pass at 1M tokens and miss at 10M.
+
+The last 10M run overlapped with other light work on the machine and shows higher latency for several layouts. It is included.
+
+### Layout trade-off at 1M tokens
 
 ![Bytes per event and p95 latency for each layout and segment size](results/tradeoff-1m.png)
 
@@ -227,15 +260,11 @@ sequenceDiagram
 
 Selected layouts are shown. The full sweep of 16 is in [`layouts-1m.json`](results/layouts-1m.json).
 
-**Findings**
-
-1. **Fill the uint16 range.** 64K-token segments are the smallest layout measured. Beyond them, positions need 32 bits and the saving disappears.
-2. **Sparse directories are a small-segment tool.** They save the most at 4K, where they also cost the most latency. At 64K the adaptive policy ends up at the same size as dense.
-3. **Noise matters.** The 64K adaptive layout is effectively the same as the dense one, yet it misses the rule because its interval is wide. That row shows timing variance, not a real slowdown.
+The 64K adaptive and dense layouts are effectively identical here. The adaptive row misses the rule only because its interval is wide.
 
 ### Latency by operation
 
-64K compact dense layout, features drawn uniformly from active features.
+1M tokens, 64K compact dense layout, features drawn uniformly from active features.
 
 | Operation | p50 (µs) | p95 (µs) |
 |---|---:|---:|
@@ -250,7 +279,7 @@ Operations that read a whole posting list grow with its length. When features ar
 
 ### Compared with Delphi
 
-[Delphi](https://github.com/EleutherAI/delphi) [[4]](#ref-4) is EleutherAI's pipeline for automated feature interpretation. This baseline calls its own `save_splits` and `TensorBuffer` code, at a pinned commit, on the same events.
+Measured at 1M tokens. [Delphi](https://github.com/EleutherAI/delphi) [[4]](#ref-4) is EleutherAI's pipeline for automated feature interpretation. This baseline calls its own `save_splits` and `TensorBuffer` code, at a pinned commit, on the same events.
 
 | System | Size | Score type | One feature, p50 | All features |
 |---|---:|:---:|---:|---:|
@@ -263,14 +292,17 @@ Token positions matched on all 20 features tested. **Read the single-feature col
 
 ### Case study: feature 19,482
 
-A 20,000-token pilot found this feature firing six times, always on the letter "D". At 1M tokens it fires 883 times in 282 documents.
+A 20,000-token pilot on the Python standard library found this feature firing six times, always on the letter "D". The 10M-token index, built from different text, tests that guess on 8,113 activations.
 
-| Domain | Hits | Rate per 1,000 tokens | Documents with a hit |
-|---|---:|---:|---:|
-| Wikipedia | 492 | 0.98 | 180 of 362 |
-| Python | 391 | 0.78 | 102 of 500 |
+| Token | Hits | Occurrences | Share of the feature's hits | Fires on this token |
+|---|---:|---:|---:|---:|
+| `D` or `␣D` | 7,769 | 7,945 | **95.8%** | **97.8%** |
+| `C` or `␣C` | 87 | 9,669 | 1.1% | 0.9% |
+| `d` or `␣d` | 85 | 10,547 | 1.0% | 0.8% |
+| `E` or `␣E` | 37 | 5,260 | 0.5% | 0.7% |
+| `B` or `␣B` | 3 | 10,661 | 0.0% | 0.0% |
 
-Most retrieved examples support the hypothesis, such as `RR[D]_DIR`, `n[D] systems` and `[ D]arius`. Document-balanced sampling also surfaced a counterexample, `dj[ang]osecure`, so the feature is not purely a "D" detector. This is correlational evidence and makes no causal claim.
+The feature is a precise detector of the capital "D" token, with or without a leading space, in both domains. It is specific to case and largely ignores neighboring letters. Its other hits are weak, averaging 0.33 against 0.90 on "D". This is correlational evidence and makes no causal claim.
 
 ### Extraction check
 
@@ -331,13 +363,17 @@ uv sync --all-extras
 
 uv run sai parity
 uv run sai extract data/trace --tokens 1000000
-uv run sai build data/trace data/index
+uv run sai build data/trace data/index --peaks
 uv run sai verify data/trace data/index
 uv run sai query data/index 19482
 
 uv run sai bench data/trace data/bench results/layouts-1m.json --tokens 1000000 --requests 200
 uv run sai bench-delphi data/trace data/bench/65536-compact-adaptive data/delphi results/delphi-1m.json
 uv run sai figure results/layouts-1m.json results/tradeoff-1m.png
+
+uv run sai extract data/trace --tokens 10000000
+uv run sai bench data/trace data/bench-10m results/layouts-10m.json --tokens 10000000 --runs 6 --requests 150
+uv run sai figure results/layouts-10m.json results/tradeoff-10m.png
 ```
 
 `extract` and `build` are incremental. Run either again with a larger `--tokens` value and it continues from the last commit.
@@ -364,17 +400,17 @@ uv run sai figure results/layouts-1m.json results/tradeoff-1m.png
 
 - **One setup.** Results cover one small model, one SAE, one layer and one machine. They may not transfer to other dictionary widths.
 - **Warm cache only.** Cold-storage latency has not been measured.
-- **Published results stop at 1M tokens.** A 10M-token sweep is in progress.
+- **Delphi was compared at 1M tokens only.**
 - **Comparison scope.** Delphi was tested on 20 features and only on loading postings, not on its interpretation pipeline.
 - **Local disk, single writer.** There is no distributed mode, and network filesystems are untested.
-- **Scores dominate.** Exact float32 scores take 4 of the 6.26 bytes per event, which limits what position compression alone can save.
+- **Scores dominate.** Exact float32 scores take 4 of the 6.38 bytes per event, which limits what position compression alone can save.
 
 ## Roadmap
 
 - [x] Incremental index with crash recovery and compaction
 - [x] Encoder check against Sparsify
 - [x] Layout sweep and Delphi baseline at 1M tokens
-- [ ] Layout sweep at 10M tokens
+- [x] Layout sweep at 10M tokens
 - [ ] Controlled cold-cache measurements
 - [ ] Delta and bit-packed positions
 - [ ] Replication on a second SAE, such as Gemma Scope [[7]](#ref-7)

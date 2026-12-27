@@ -117,5 +117,23 @@ class Snapshot:
             np.bincount(document_domains, minlength=len(names)),
         )
 
+    @cached_property
+    def token_counts(self) -> Array:
+        size = self.manifest.spec.vocabulary_size
+        counts = np.zeros(size, dtype=np.int64)
+        for segment in self.segments:
+            counts += np.bincount(segment.corpus.tokens, minlength=size)
+        return counts
+
+    def tokens_at(self, positions: Array) -> Array:
+        tokens = np.empty(len(positions), dtype=np.int64)
+        bases = np.array([segment.base for segment in self.segments], dtype=np.int64)
+        owners = np.searchsorted(bases, positions, side="right") - 1
+        for owner in np.unique(owners):
+            chosen = owners == owner
+            segment = self.segments[owner]
+            tokens[chosen] = segment.corpus.tokens[positions[chosen] - segment.base]
+        return tokens
+
     def sequences_at(self, positions: Array) -> Array:
         return np.searchsorted(self.sequence_ends, positions, side="right")
