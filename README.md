@@ -389,3 +389,23 @@ BibTeX entries are in [`docs/references.bib`](docs/references.bib).
 1. <a id="ref-1"></a>H. Cunningham, A. Ewart, L. Riggs, R. Huben, L. Sharkey. [Sparse Autoencoders Find Highly Interpretable Features in Language Models](https://arxiv.org/abs/2309.08600). 2023.
 2. <a id="ref-2"></a>L. Gao et al. [Scaling and evaluating sparse autoencoders](https://arxiv.org/abs/2406.04093). 2024.
 3. <a id="ref-3"></a>Anthropic. [The engineering challenges of scaling interpretability](https://www.anthropic.com/research/engineering-challenges-interpretability).
+4. <a id="ref-4"></a>G. Paulo, A. Mallen, C. Juang, N. Belrose. [Automatically Interpreting Millions of Features in Large Language Models](https://arxiv.org/abs/2410.13928). 2024.
+5. <a id="ref-5"></a>S. Biderman et al. [Pythia: A Suite for Analyzing Large Language Models Across Training and Scaling](https://arxiv.org/abs/2304.01373). 2023.
+6. <a id="ref-6"></a>N. Elhage et al. [Toy Models of Superposition](https://arxiv.org/abs/2209.10652). 2022.
+7. <a id="ref-7"></a>T. Lieberum et al. [Gemma Scope: Open Sparse Autoencoders Everywhere All At Once on Gemma 2](https://arxiv.org/abs/2408.05147). 2024.
+
+**Retrieval and storage systems**
+
+8. <a id="ref-8"></a>J. Zobel, A. Moffat. [Inverted files for text search engines](https://doi.org/10.1145/1132956.1132959). ACM Computing Surveys 38(2), 2006.
+9. <a id="ref-9"></a>A. Z. Broder, D. Carmel, M. Herscovici, A. Soffer, J. Zien. [Efficient query evaluation using a two-level retrieval process](https://doi.org/10.1145/956863.956944). CIKM 2003.
+10. <a id="ref-10"></a>P. O'Neil, E. Cheng, D. Gawlick, E. O'Neil. [The log-structured merge-tree (LSM-tree)](https://doi.org/10.1007/s002360050048). Acta Informatica 33(4), 1996.
+
+**Further reading:** Anthropic's [Towards Monosemanticity](https://transformer-circuits.pub/2023/monosemantic-features/) and [Scaling Monosemanticity](https://transformer-circuits.pub/2024/scaling-monosemanticity/), and the [SAELens](https://github.com/decoderesearch/SAELens) library.
+
+## Citation
+
+Use GitHub's **Cite this repository** button, or see [`CITATION.cff`](CITATION.cff).
+
+## License
+
+Released under the [Apache License 2.0](LICENSE). Models and datasets keep their own licenses.
