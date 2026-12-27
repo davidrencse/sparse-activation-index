@@ -302,7 +302,7 @@ A 20,000-token pilot on the Python standard library found this feature firing si
 | `E` or `␣E` | 37 | 5,260 | 0.5% | 0.7% |
 | `B` or `␣B` | 3 | 10,661 | 0.0% | 0.0% |
 
-The feature is a precise detector of the capital "D" token, with or without a leading space, in both domains. It is specific to case and largely ignores neighboring letters. Its other hits are weak, averaging 0.33 against 0.90 on "D". This is correlational evidence and makes no causal claim.
+The feature is a precise detector of the capital "D" token, with or without a leading space. "D" accounts for 91.3% of its hits in Python and 98.5% in Wikipedia. It is specific to case and largely ignores neighboring letters. Its other hits are weak, averaging 0.33 against 0.90 on "D". This is correlational evidence and makes no causal claim.
 
 ### Extraction check
 
